@@ -3,30 +3,29 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ניתוח טכניקה</title>
-<meta name="claude:search" content="A phone-friendly lifting technique analyzer in Hebrew. The user records or uploads a short side-view video of an overhead press, squat or deadlift, and the page tracks 33 body landmarks with MediaPipe Pose, counts reps, measures joint angles, bar path and bar speed, and gives each rep a score with specific faults. Results show as a skeleton overlay on the video, a movement chart and per-rep cards with bar-path drawings.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
+<title>ניתוח תנועה</title>
+<meta name="claude:search" content="A phone-friendly movement analyzer in Hebrew. Record live or upload videos of an overhead press, squat, deadlift or vertical jump from one or more camera angles; MediaPipe Pose tracks the body and each rep is checked against published criteria such as the Back Squat Assessment and the Landing Error Scoring System, with a score, an uncertainty range and a confidence level. A panel beside the video shows live joint angles and the current rep's criteria; a timeline slider scrubs to any moment, and clips from different angles merge into one report.">
 <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
-/* VOICE: clinical, exact, a coach's clipboard — calm with one sharp accent
-   IDEA: a lab force-plate printout: video on top, traces and rep scorecards beneath
-   PICTURE: the lifter's own video with skeleton and bar-path trace drawn over it
-   COLOUR and TYPE: white / deep ink, sky band, orange for faults; Heebo
-   LAYOUT: one column, setup → video → chart → rep cards; stacks naturally on phone */
-:root{color-scheme:light dark;--bg:light-dark(#fff,#0b1726);--ink:light-dark(#10223a,#e8eef6);--mut:light-dark(#5b6b80,#93a3b8);--line:light-dark(#dde4ec,#22344c);--card:light-dark(#f4f7fa,#112038);--sky:#4fb3e8;--skyd:light-dark(#1d6fa0,#7ccaf1);--hot:#ff7a1a;--ok:light-dark(#178a55,#4fd18f)}
+/* VOICE: clinical, exact — a motion-lab screen, not a fitness ad
+   IDEA: lab capture station: clips as tabs, video beside a live criteria panel, report underneath
+   PICTURE: the athlete's video with confidence-coloured skeleton
+   COLOUR and TYPE: deep ink, sky for tracking, orange for faults, amber for "uncertain"; Heebo
+   LAYOUT: video | panel on wide screens; video → timeline → panel on phones */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b1726);--ink:light-dark(#10223a,#e8eef6);--mut:light-dark(#5b6b80,#93a3b8);--line:light-dark(#dde4ec,#22344c);--card:light-dark(#f2f6fa,#112038);--sky:#4fb3e8;--skyd:light-dark(#1d6fa0,#7ccaf1);--hot:#ff7a1a;--ok:light-dark(#178a55,#4fd18f);--warn:light-dark(#a86b00,#ffd24d)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Heebo,system-ui,sans-serif;overflow-x:clip}
-.band{padding:clamp(20px,4vw,48px) max(5vw,16px)}
-.wrap{max-width:900px;margin:0 auto}
-h1{font-size:clamp(30px,6vw,44px);line-height:1.05;margin:0 0 6px;font-weight:800;text-wrap:balance}
-h2{font-size:22px;margin:0 0 12px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Heebo,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(14px,3vw,32px) max(4vw,12px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(26px,5vw,40px);line-height:1.05;margin:0 0 4px;font-weight:800}
+h2{font-size:22px;margin:0 0 10px}
 .mut{color:var(--mut);font-size:14px}
 button,select,input{font:inherit;font-size:16px;min-height:44px;border-radius:10px}
-button{border:0;padding:0 18px;font-weight:700;cursor:pointer;background:var(--ink);color:var(--bg)}
-button.sec{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
-button:disabled{opacity:.45;cursor:default}
+button{border:0;padding:0 16px;font-weight:700;cursor:pointer;background:var(--ink);color:var(--bg)}
+button.sec,label.sec{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
 :focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+[hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -34,299 +33,424 @@ button:disabled{opacity:.45;cursor:default}
 
 <style>
 .top{background:var(--sky);color:#0b1726}
-.top .mut{color:#0b1726;opacity:.8}
-.set{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:18px}
-.set label{display:grid;gap:4px;font-size:14px;font-weight:500}
-.set select,.set input{width:100%;border:0;padding:0 12px;background:#fff;color:#10223a}
-.go{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
-.go label.btn{display:inline-flex;align-items:center;min-height:48px;padding:0 20px;border-radius:10px;font-weight:700;cursor:pointer;background:#10223a;color:#fff}
-.go label.btn.alt{background:#fff;color:#10223a}
-.go input{position:absolute;width:1px;height:1px;opacity:0}
-.go label.btn:focus-within{outline:3px solid #fff;outline-offset:2px}
-@media(max-width:600px){.set{grid-template-columns:1fr 1fr}.set label:first-child{grid-column:1/-1}.go label.btn{flex:1;justify-content:center}}
+.set{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
+.set label{display:grid;gap:2px;font-size:14px;font-weight:500}
+.set select,.set input{width:100%;border:0;padding:0 10px;background:#fff;color:#10223a}
+.go{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.go .btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 18px;border-radius:10px;font-weight:700;cursor:pointer;background:#10223a;color:#fff;border:0}
+.go .alt{background:#fff;color:#10223a}
+input[type=file]{position:absolute;width:1px;height:1px;opacity:0}
+label.btn:focus-within,label.sec:focus-within{outline:3px solid var(--sky)}
+#hint{margin-top:8px;font-size:14px}
+@media(max-width:600px){.set{grid-template-columns:1fr 1fr}.set label:first-child{grid-column:1/-1}.go .btn{flex:1 1 30%;padding:0 8px}}
 </style>
 <section class="band top"><div class="wrap">
-  <h1>ניתוח טכניקה מסרטון</h1>
-  <div class="mut">צלמו 10–20 שניות מהצד, כל הגוף בפריים והטלפון יציב. הניתוח רץ במכשיר, הסרטון לא נשלח לשום מקום.</div>
+  <h1>ניתוח תנועה</h1>
   <div class="set">
     <label>תרגיל<select id="ex">
-      <option value="ohp">לחיצת מוט מעל הראש</option>
       <option value="squat">סקוואט</option>
+      <option value="ohp">לחיצת מוט מעל הראש</option>
       <option value="dl">דדליפט</option>
+      <option value="jump">קפיצה אנכית</option>
     </select></label>
-    <label>גובה המתאמן (ס"מ)<input id="ht" type="number" inputmode="numeric" min="120" max="220" value="175"></label>
+    <label>גובה (ס"מ)<input id="ht" type="number" inputmode="numeric" min="120" max="220" value="175"></label>
     <label>מודל<select id="mdl"><option value="0">מהיר</option><option value="1">מדויק</option></select></label>
   </div>
   <div class="go">
-    <label class="btn">צלמו עכשיו<input id="cam" type="file" accept="video/*" capture="environment"></label>
-    <label class="btn alt">בחרו סרטון<input id="pick" type="file" accept="video/*"></label>
+    <button id="live" class="btn">מצלמה חיה</button>
+    <label class="btn alt">צלמו סרטון<input id="cam" type="file" accept="video/*" capture="environment"></label>
+    <label class="btn alt">מהגלריה<input id="pick" type="file" accept="video/*"></label>
   </div>
+  <div id="hint"></div>
 </div></section>
 
 <style>
-.stage{position:relative;background:#000;border-radius:14px;overflow:hidden;margin-inline:auto;max-height:70vh}
+.clips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;align-items:center}
+.clips button{background:var(--card);color:var(--ink);font-weight:700;padding:0 14px}
+.clips button.cur{background:var(--ink);color:var(--bg)}
+.clips label.sec{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:10px;font-weight:700;cursor:pointer}
+.main{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(300px,1fr);gap:18px;align-items:start}
+@media(max-width:820px){.main{grid-template-columns:1fr}}
+.stage{position:relative;background:#000;border-radius:14px;overflow:hidden;margin-inline:auto;max-width:100%}
 .stage video,.stage canvas{position:absolute;inset:0;width:100%;height:100%}
 .stage canvas{pointer-events:none}
-.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
-.prog{height:8px;background:var(--line);border-radius:4px;overflow:hidden;flex:1 1 200px}
-.prog i{display:block;height:100%;width:0;background:var(--sky)}
-.empty{border:2px dashed var(--line);border-radius:14px;padding:40px 20px;text-align:center;color:var(--mut)}
-.sum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:16px}
-.sum div{background:var(--card);border-radius:12px;padding:12px}
-.sum b{display:block;font-size:clamp(24px,5vw,34px);line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}
-.sum span{font-size:13px;color:var(--mut)}
-@media(max-width:600px){.sum{grid-template-columns:1fr 1fr}}
+.empty{border:2px dashed var(--line);border-radius:14px;padding:48px 20px;text-align:center;color:var(--mut)}
+.prog{margin-top:10px}.prog div{height:8px;background:var(--line);border-radius:4px;overflow:hidden}.prog i{display:block;height:100%;width:0;background:var(--sky)}
+.tl{position:relative;margin-top:10px;height:44px}
+.tl .bands{position:absolute;inset:12px 0;border-radius:6px;background:var(--line);overflow:hidden}
+.tl .bands b{position:absolute;top:0;bottom:0;background:var(--sky);opacity:.55;border-inline:1px solid var(--bg)}
+.tl .bands b.cur{opacity:1;background:var(--hot)}
+.tl input{position:absolute;inset:0;width:100%;margin:0;background:transparent;-webkit-appearance:none;appearance:none}
+.tl input::-webkit-slider-runnable-track{height:44px;background:transparent}
+.tl input::-webkit-slider-thumb{-webkit-appearance:none;width:6px;height:44px;border-radius:3px;background:var(--ink);box-shadow:0 0 0 2px var(--bg)}
+.tl input::-moz-range-thumb{width:6px;height:44px;border:0;border-radius:3px;background:var(--ink)}
+.tl input::-moz-range-track{background:transparent}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+.ctl select{border:1.5px solid var(--line);background:var(--bg);color:var(--ink);padding:0 8px}
+.ctl .grow{flex:1}
+.leg{font-size:13px;color:var(--mut);margin-top:6px}
+.leg i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-inline:8px 4px;vertical-align:-1px}
 </style>
 <section class="band"><div class="wrap">
-  <div id="empty" class="empty">כאן יופיע הסרטון עם השלד, מסלול המוט והציון לכל חזרה.</div>
-  <div id="stage" class="stage" hidden><video id="vid" playsinline muted preload="auto"></video><canvas id="ov"></canvas></div>
-  <div class="bar" id="pbar" hidden><div class="prog"><i id="pi"></i></div><span id="pt" class="mut"></span></div>
-  <div class="bar" id="ctl" hidden>
-    <button id="play">נגן</button>
-    <button id="slow" class="sec">איטי ×0.25</button>
-    <button id="copy" class="sec">העתק דוח</button>
-    <span id="msg" class="mut" role="status"></span>
+  <div class="clips" id="clips" hidden></div>
+  <div class="main">
+  <div>
+    <div id="empty" class="empty">בחרו תרגיל ואז מצלמה חיה או סרטון. הסרטון לא יוצא מהטלפון.</div>
+    <div id="stage" class="stage" hidden><video id="vid" playsinline muted preload="auto"></video><canvas id="ov"></canvas></div>
+    <div class="prog" id="pbar" hidden><div><i id="pi"></i></div><span class="mut" id="ptx"></span></div>
+    <div class="tl" id="tl" dir="ltr" hidden><div class="bands" id="bands"></div><input id="scrub" type="range" min="0" max="1" step="0.001" value="0" aria-label="מיקום בסרטון"></div>
+    <div class="ctl" id="ctl" hidden>
+      <button id="back" class="sec" aria-label="פריים אחורה">‹ פריים</button>
+      <button id="play">נגן</button>
+      <button id="fwd" class="sec" aria-label="פריים קדימה">פריים ›</button>
+      <select id="spd" aria-label="מהירות"><option value="1">×1</option><option value="0.5">×0.5</option><option value="0.25" selected>×0.25</option></select>
+      <span class="grow"></span>
+      <button id="copy" class="sec">העתק דוח</button>
+    </div>
+    <div class="ctl" id="lctl" hidden>
+      <button id="stop" style="background:var(--hot);color:#fff">עצור וסכם</button>
+      <button id="flip" class="sec">החלף מצלמה</button>
+      <span id="lfps" class="mut"></span>
+    </div>
+    <div class="leg" id="leg" hidden>ביטחון המודל בכל מפרק:<i style="background:#4fb3e8"></i>גבוה<i style="background:#ffd24d"></i>בינוני<i style="background:#ff4d4d"></i>נמוך. <span id="fpsinfo"></span></div>
   </div>
-  <div id="sum" class="sum" hidden></div>
+
+<style>
+.pn{background:var(--card);border-radius:16px;padding:16px;display:grid;gap:12px}
+.pn .row{display:flex;justify-content:space-between;gap:10px;font-size:14px;color:var(--mut);font-variant-numeric:tabular-nums}
+.now{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}
+.now div{background:var(--bg);border-radius:10px;padding:8px 10px}
+.now b{display:block;font-size:22px;line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.now span{font-size:12px;color:var(--mut)}
+@media(max-width:820px){.now{grid-template-columns:repeat(4,minmax(0,1fr))}.now b{font-size:19px}}
+.rh{display:flex;align-items:flex-end;justify-content:space-between;gap:10px}
+.rh h3{margin:0;font-size:20px}
+.big{font-size:48px;font-weight:800;line-height:.9;font-variant-numeric:tabular-nums;white-space:nowrap}
+.big small{font-size:18px;font-weight:500;color:var(--mut)}
+.badge{display:inline-block;font-size:13px;font-weight:700;padding:2px 10px;border-radius:99px;border:1.5px solid currentColor;margin-top:4px}
+.why{font-size:13px;color:var(--mut);margin:6px 0 0;padding-inline-start:18px}
+.nl{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.nl button{width:100%;text-align:start;background:var(--bg);color:var(--ink);border:1px solid var(--line);font-weight:500;font-size:15px;padding:7px 10px;min-height:44px;display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:0 6px;align-items:baseline}
+.nl .ic{font-weight:800}
+.nl .ic.x{color:var(--hot)}.nl .ic.v{color:var(--ok)}.nl .ic.q{color:var(--warn)}
+.nl .d{grid-column:2;font-size:13px;color:var(--mut)}
+.nl .tm{grid-row:1;grid-column:3;font-size:12px;color:var(--mut);white-space:nowrap;font-variant-numeric:tabular-nums}
+.tag{font-size:11px;border:1px solid var(--line);border-radius:6px;padding:0 5px;margin-inline-start:4px;color:var(--mut);white-space:nowrap}
+.skip{font-size:13px;color:var(--mut);margin:0}
+.kv{margin:0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;font-size:14px}
+.kv dt{color:var(--mut)}.kv dd{margin:0;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:500}
+</style>
+  <aside class="pn" id="pn" hidden aria-live="polite">
+    <div class="row"><span id="ptime">0.00 ש'</span><span id="pconf"></span></div>
+    <div class="now" id="pang"></div>
+    <div id="prep"></div>
+  </aside>
+  </div>
 </div></section>
 
 <style>
-.fig{position:relative;min-height:200px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
-.reps{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
-.rep{background:var(--card);border-radius:14px;padding:16px;display:grid;grid-template-columns:minmax(0,1fr) 92px;gap:6px 12px}
-.rep h3{margin:0;font-size:18px;grid-column:1}
-.rep .sc{font-size:40px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
-.rep svg{grid-column:2;grid-row:1/span 3;width:92px;height:150px}
-.rep dl{margin:0;display:grid;grid-template-columns:auto auto;gap:0 10px;font-size:14px}
-.rep dt{color:var(--mut)}.rep dd{margin:0;font-variant-numeric:tabular-nums;white-space:nowrap}
-.rep ul{grid-column:1/-1;margin:6px 0 0;padding:0;list-style:none;font-size:14px}
-.rep li{padding:4px 0 4px;border-top:1px solid var(--line)}
-.rep li.f::before{content:"●";color:var(--hot);margin-inline-end:6px}
-.rep li.g::before{content:"●";color:var(--ok);margin-inline-end:6px}
+.ov{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 24px;align-items:start;background:var(--card);border-radius:16px;padding:18px}
+.ov .big{font-size:64px}
+.cov{display:grid;gap:4px;font-size:15px}
+.ctab{width:100%;border-collapse:collapse;font-size:14px;margin-top:14px}
+.ctab th,.ctab td{text-align:start;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.ctab th{font-weight:500;color:var(--mut)}
+.ctab td.n{text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.chips button{background:var(--card);color:var(--ink);font-weight:700;padding:0 14px}
+.chips button.cur{background:var(--ink);color:var(--bg)}
+.chips small{font-weight:500;opacity:.75}
+.fig{position:relative;min-height:160px;margin-top:14px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+details{margin-top:18px;font-size:14px}summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+details li{margin-bottom:6px}
+@media(max-width:600px){.ov{grid-template-columns:1fr}.ov .big{font-size:52px}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:2px 0;padding-inline-start:7em;text-align:start!important}.stack td:empty{display:none}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--mut)}}
 </style>
-<section class="band" id="res" hidden><div class="wrap">
-  <h2>תנועה לאורך הסט</h2>
-  <div class="fig" id="fig"><svg id="chart"></svg></div>
-  <p class="mut" id="chartcap"></p>
-  <h2 style="margin-top:24px">ציון לכל חזרה</h2>
-  <div class="reps" id="reps"></div>
-  <p class="mut">מדידה דו־ממדית ממצלמה אחת: זוויות מדויקות רק כשהצילום ניצב למישור התנועה. מרחקים בס"מ מוערכים מהגובה שהוזן.</p>
+<section class="band" id="res" hidden style="padding-top:0"><div class="wrap">
+  <h2>סיכום</h2>
+  <div class="ov" id="ovw"></div>
+  <table class="ctab stack" id="ctab"></table>
+  <div class="chips" id="chips"></div>
+  <div class="fig" dir="ltr"><svg id="chart"></svg></div>
+  <p class="mut" id="cap"></p>
+  <details>
+    <summary>על מה מבוססים הקריטריונים והביטחון</summary>
+    <ul>
+      <li>סקוואט: Back Squat Assessment, Myer et al., Strength Cond J 2014. 10 קריטריונים של מומחים; לא כוילו ספים מספריים, אז הספים כאן הם תרגום שלי לניסוח שלהם.</li>
+      <li>קפיצה: Landing Error Scoring System, Padua et al. 2009: כיפוף ברך במגע מתחת ל-30°, כיפוף נוסף מתחת ל-45°, מגע לא סימולטני, הטיית גו לצד, ברך פנימה מאמצע כף הרגל, רוחב עמידה. נבנה לנחיתה מקופסה; כאן מיושם על קפיצה מהמקום.</li>
+      <li>יישור ברך בחזית: יחס מרחק ברכיים/קרסוליים (KASR) במקום זווית FPPA, כי KASR מתאם טוב יותר עם מדידה תלת־ממדית (Mizner 2012; ICC 0.96 מול 0–0.57). אין סף מוסכם; 0.9 כאן הוא סף עבודה.</li>
+      <li>דיוק המודל: הערכת תנוחה ממצלמה אחת שוגה בממוצע כ-9–10° בזוויות מפרקים בתנועות ספורט, הכי הרבה במרפק. השגיאה הזו נכנסת לחישוב: מדד שקרוב לסף בפחות משגיאה אחת מסומן "?".</li>
+      <li>גובה קפיצה: שיטת זמן הריחוף. שגיאת זמן הריחוף ירדה מ-3.4 ms ב-120 פריימים לשנייה ל-1.8 ms ב-240 (Pueo et al., Biol Sport 2023); ב-30 או 60 פריימים השגיאה גדולה יותר, והיא מוצגת ליד הגובה.</li>
+      <li>ירידת מהירות בסט: בסקוואט, ירידה של 40–50% פירושה סט עד או קרוב לכשל, ו-20% רחוק מכשל (Pareja-Blanco et al. 2017).</li>
+      <li>לחיצה מעל הראש ודדליפט: לא מצאתי כלי הערכה מתוקף. הקריטריונים הם הנחיות אימון מקובלות, ומסומנים כך.</li>
+      <li>ביטחון: לכל מדד מחושבת ההסתברות שהוא באמת מעבר לסף, לפי שגיאת המדידה מוכפלת באיכות המעקב. ממנה נגזרים ה-± על הציון ואחוז הביטחון. הביטחון הכולל יורד כשחסרים מדדים (זווית צילום חסרה) או כשיש מעט חזרות.</li>
+    </ul>
+  </details>
 </div></section>
 
 <script src="mp/pose.js"></script>
+<script src="analysis.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
-const vid=$('vid'),ov=$('ov'),ctx=ov.getContext('2d');
-const FPS=20;
-const EX={ohp:'לחיצת מוט מעל הראש',squat:'סקוואט',dl:'דדליפט'};
-let pose=null,frames=[],res=null,W=0,H=0,busy=false;
-const off=document.createElement('canvas'),octx=off.getContext('2d');
+const vid=$('vid'),ov=$('ov'),ctx=ov.getContext('2d'),off=document.createElement('canvas'),octx=off.getContext('2d');
+const EX={ohp:'לחיצת מוט מעל הראש',squat:'סקוואט',dl:'דדליפט',jump:'קפיצה אנכית'};
+const HINT={
+  ohp:'הכי טוב: חזרות מהצד ועוד חזרות מלפנים (שני סרטונים, או סרטון אחד שבו המצלם עובר מהצד לחזית).',
+  squat:'הכי טוב: חזרות מהצד (עומק, גו, עקבים) ועוד חזרות מלפנים (ברכיים, אגן). אפשר שני סרטונים או סרטון אחד שבו המצלם זז.',
+  dl:'הכי טוב: מהצד (מוט, אגן, נעילה) ועוד מלפנים (ברכיים, הסטה).',
+  jump:'מלפנים ומהצד, 3–4 מטר, כל הגוף בפריים גם בשיא. הגדירו את המצלמה ל-60 פריימים לשנייה או הילוך איטי, ואל תזיזו אותה בזמן קפיצה.'};
 const CONN=[[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28],[27,29],[29,31],[27,31],[28,30],[30,32],[28,32]];
+let pose=null,clips=[],ci=-1,comb=null,busy=false,live=false,stream=null,rec=null,chunks=[],t0=0,facing='environment',curRep=-9;
+const C=()=>clips[ci];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const fmt=t=>t.toFixed(2)+' ש\'';
+const ex=()=>$('ex').value,ht=()=>+$('ht').value||175;
+const unit=()=>ex()==='jump'?'קפיצה':'חזרה';
+$('hint').textContent=HINT[ex()];
 
 async function getPose(){
-  if(!pose){
-    pose=new Pose({locateFile:f=>'mp/'+f});
-    pose.onResults(r=>{pose._last=r});
-  }
+  if(!pose){pose=new Pose({locateFile:f=>'mp/'+f});pose.onResults(r=>{pose._r=r})}
   pose.setOptions({modelComplexity:+$('mdl').value,smoothLandmarks:true,enableSegmentation:false,minDetectionConfidence:.5,minTrackingConfidence:.5});
-  await pose.initialize();
-  return pose;
+  await pose.initialize();pose.reset();
 }
-const seek=t=>new Promise(r=>{vid.addEventListener('seeked',r,{once:true});vid.currentTime=t});
-const say=t=>{$('msg').textContent=t};
+async function detect(arr,t){
+  pose._r=null;await pose.send({image:off});
+  const r=pose._r,lm=r&&r.poseLandmarks;
+  arr.push({t,lm:lm?lm.map(p=>({x:p.x*off.width,y:p.y*off.height,v:p.visibility})):null,wl:r&&r.poseWorldLandmarks?r.poseWorldLandmarks.map(p=>({x:p.x,y:p.y,z:p.z})):null});
+}
+function sizeTo(W,H){
+  const k=Math.min(1,720/Math.max(W,H));off.width=ov.width=Math.round(W*k);off.height=ov.height=Math.round(H*k);
+  const st=$('stage');st.style.aspectRatio=W+'/'+H;st.style.width='min(100%,'+(62*W/H)+'vh)';
+}
+const seekTo=t=>new Promise(r=>{let done=false;const f=()=>{if(!done){done=true;r()}};vid.addEventListener('seeked',f,{once:true});setTimeout(f,2000);vid.currentTime=t});
+function prog(p,txt){$('pbar').hidden=false;$('pi').style.width=(100*p)+'%';$('ptx').textContent=txt}
+function uiBusy(){$('empty').hidden=true;$('stage').hidden=false;['tl','ctl','pn','lctl','leg'].forEach(id=>$(id).hidden=true)}
+function fail(m){$('pbar').hidden=true;busy=false;if(!clips.length){$('stage').hidden=true;$('empty').hidden=false;$('empty').textContent=m}else{alertLine(m);show(ci)}}
+function alertLine(m){$('ptx').textContent=m;$('pbar').hidden=false;$('pi').style.width='0'}
 
-async function load(file){
-  if(!file||busy)return;
-  busy=true;res=null;frames=[];
-  $('empty').hidden=true;$('stage').hidden=false;$('pbar').hidden=false;$('ctl').hidden=true;$('sum').hidden=true;$('res').hidden=true;
-  $('pt').textContent='טוען מודל…';$('pi').style.width='0';
-  vid.src=URL.createObjectURL(file);
-  await new Promise((ok,bad)=>{vid.onloadeddata=ok;vid.onerror=()=>bad(new Error('הסרטון לא נטען'))}).catch(e=>{$('pt').textContent=e.message;busy=false;throw e});
-  W=vid.videoWidth;H=vid.videoHeight;
-  $('stage').style.aspectRatio=W+'/'+H;$('stage').style.width='min(100%,'+(70*W/H)+'vh)';
-  const k=Math.min(1,720/Math.max(W,H));off.width=Math.round(W*k);off.height=Math.round(H*k);
-  ov.width=off.width;ov.height=off.height;
-  try{ await getPose(); }catch(e){$('pt').textContent='המודל לא נטען: '+e.message;busy=false;return}
-  pose.reset();
-  const n=Math.floor(vid.duration*FPS);
+/* native frame rate from decoded frame timestamps */
+async function nativeFps(){
+  if(!('requestVideoFrameCallback' in vid))return 30;
+  const ts=[];let id=0;
+  await new Promise(res=>{const cb=(now,m)=>{ts.push(m.mediaTime);if(ts.length<30)id=vid.requestVideoFrameCallback(cb);else res()};id=vid.requestVideoFrameCallback(cb);vid.play().catch(res);setTimeout(res,1500)});
+  vid.pause();try{vid.cancelVideoFrameCallback(id)}catch(e){}
+  const d=ts.slice(1).map((t,i)=>t-ts[i]).filter(x=>x>.001).sort((a,b)=>a-b);
+  return d.length<5?30:Math.max(10,Math.min(240,Math.round(1/d[d.length>>1])));
+}
+/* decode a video file/blob frame by frame */
+async function processVideo(clip,label){
+  sizeTo(vid.videoWidth,vid.videoHeight);clip.W=vid.videoWidth;clip.H=vid.videoHeight;
+  await getPose();
+  const nat=await nativeFps(),use=Math.min(nat,ex()==='jump'?120:30);
+  const dur=vid.duration,n=Math.floor(dur*use),fr=[],t1=performance.now();
   for(let i=0;i<n;i++){
-    await seek(i/FPS);
+    await seekTo(i/use+.25/nat);octx.drawImage(vid,0,0,off.width,off.height);await detect(fr,i/use);
+    if(i%3===0){const el=(performance.now()-t1)/1000,eta=i?el/i*(n-i):0;prog(i/n,label+' · '+use+' פריימים לשנייה (מקור '+nat+') · עוד '+Math.ceil(eta)+' ש\'');drawFrame(fr[fr.length-1])}
+  }
+  clip.frames=fr;clip.dur=dur;clip.nat=nat;clip.fps=use;
+}
+
+/* ---------- add a clip from a file ---------- */
+async function loadFile(file,append){
+  if(!file||busy||live)return;busy=true;
+  if(!append){clips=[];ci=-1}
+  uiBusy();prog(0,'טוען…');
+  const clip={url:URL.createObjectURL(file),frames:[],dur:0};
+  vid.srcObject=null;vid.src=clip.url;
+  try{await new Promise((ok,bad)=>{vid.onloadeddata=ok;vid.onerror=bad})}catch(e){return fail('הסרטון לא נטען בדפדפן הזה.')}
+  try{await processVideo(clip,'מנתח')}catch(e){return fail('המודל לא נטען: '+(e.message||e))}
+  clips.push(clip);ci=clips.length-1;busy=false;$('pbar').hidden=true;reanalyse();show(ci);
+}
+
+/* ---------- live camera ---------- */
+async function startLive(append){
+  if(busy||live)return;
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return fail('הדפדפן לא מאפשר גישה למצלמה כאן. השתמשו ב"צלמו סרטון".');
+  busy=true;if(!append){clips=[];ci=-1}uiBusy();
+  try{stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:facing,width:{ideal:1280},height:{ideal:720},frameRate:{ideal:60,min:24}}})}
+  catch(e){return fail('אין הרשאה למצלמה. אשרו גישה בהגדרות הדפדפן.')}
+  vid.removeAttribute('src');vid.srcObject=stream;await vid.play().catch(()=>{});
+  await new Promise(r=>vid.videoWidth?r():vid.addEventListener('loadedmetadata',r,{once:true}));
+  sizeTo(vid.videoWidth,vid.videoHeight);
+  try{await getPose()}catch(e){return fail('המודל לא נטען: '+(e.message||e))}
+  const camFps=Math.round((stream.getVideoTracks()[0].getSettings()||{}).frameRate||0);
+  const clip={frames:[],dur:0,W:vid.videoWidth,H:vid.videoHeight,camFps};clips.push(clip);ci=clips.length-1;
+  chunks=[];rec=null;
+  try{rec=new MediaRecorder(stream,{videoBitsPerSecond:8e6});rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};rec.start(250)}catch(e){rec=null}
+  t0=performance.now();live=true;busy=false;$('lctl').hidden=false;$('pn').hidden=false;$('leg').hidden=false;
+  let last=0,cnt=0,tf=performance.now();
+  const step=async()=>{
+    if(!live)return;
     octx.drawImage(vid,0,0,off.width,off.height);
-    pose._last=null;
-    await pose.send({image:off});
-    const lm=pose._last&&pose._last.poseLandmarks;
-    frames.push(lm?lm.map(p=>({x:p.x*off.width,y:p.y*off.height,v:p.visibility})):null);
-    if(i%4===0){$('pi').style.width=(100*i/n)+'%';$('pt').textContent='מנתח פריים '+(i+1)+' מתוך '+n;draw(i)}
-  }
-  $('pi').style.width='100%';
-  res=analyse($('ex').value,+$('ht').value||175);
-  $('pbar').hidden=true;$('ctl').hidden=false;
-  await seek(0);draw(0);render();busy=false;
+    const t=(performance.now()-t0)/1000;await detect(clip.frames,t);
+    if(!live)return;
+    if(++cnt%15===0){$('lfps').textContent='מצלמה '+(camFps||'?')+' · ניתוח חי '+Math.round(15000/(performance.now()-tf))+' פריימים לשנייה';tf=performance.now()}
+    if(clip.frames.length-last>=10){last=clip.frames.length;clip.res=PA.analyse(clip.frames,ex(),ht())}
+    drawFrame(clip.frames[clip.frames.length-1],clip,t);panel(t,true);
+    requestAnimationFrame(step);
+  };
+  step();
 }
-
-/* ---------- geometry ---------- */
-const ang=(a,b,c)=>{const v1=Math.atan2(a.y-b.y,a.x-b.x),v2=Math.atan2(c.y-b.y,c.x-b.x);let d=Math.abs(v1-v2)*180/Math.PI;return d>180?360-d:d};
-const med=a=>{const s=[...a].sort((x,y)=>x-y);return s.length?s[Math.floor(s.length/2)]:0};
-const pct=(a,q)=>{const s=[...a].sort((x,y)=>x-y);return s[Math.min(s.length-1,Math.floor(q*s.length))]};
-const smooth=(a,r=2)=>a.map((_,i)=>{let s=0,c=0;for(let j=i-r;j<=i+r;j++)if(a[j]!=null){s+=a[j];c++}return s/c});
-
-function analyse(ex,height){
-  const idx=frames.map((f,i)=>f?i:-1).filter(i=>i>=0);
-  if(idx.length<FPS*2)return {err:'לא זוהה גוף ברוב הסרטון. ודאו שכל הגוף בפריים.'};
-  const vis=o=>med(idx.map(i=>[11,13,15,23,25,27].reduce((s,j)=>s+frames[i][j+o].v,0)));
-  const o=vis(0)>=vis(1)?0:1;
-  const P=i=>{const f=frames[i];const g=j=>f[j+o];return {sh:g(11),el:g(13),wr:g(15),hp:g(23),kn:g(25),an:g(27),he:g(29),ft:g(31)}};
-  const dir=Math.sign(med(idx.map(i=>{const p=P(i);return p.ft.x-p.he.x})))||1;
-  const cm=0.78*height/pct(idx.map(i=>{const p=P(i);return Math.hypot(p.sh.x-p.an.x,p.sh.y-p.an.y)}),.85);
-  const D=idx.map(i=>{const p=P(i);const mf=(p.he.x+p.ft.x)/2;
-    const lean=Math.atan2((p.sh.x-p.hp.x)*dir,p.hp.y-p.sh.y)*180/Math.PI;
-    const shin=Math.atan2((p.kn.x-p.an.x)*dir,p.an.y-p.kn.y)*180/Math.PI;
-    return {i,t:i/FPS,p,mf,lean,shin,elb:ang(p.sh,p.el,p.wr),knee:ang(p.hp,p.kn,p.an),hip:ang(p.sh,p.hp,p.kn),torso:Math.hypot(p.sh.x-p.hp.x,p.sh.y-p.hp.y)}});
-  const sig=smooth(D.map(d=>ex==='ohp'?(d.p.sh.y-d.p.wr.y)/d.torso:ex==='squat'?180-d.knee:d.hip));
-  const lo=pct(sig,.08),hi=pct(sig,.92),rng=hi-lo;
-  const minR=ex==='ohp'?.5:ex==='squat'?35:35;
-  const reps=[];
-  if(rng>=minR){
-    const tH=lo+.65*rng,tL=lo+.35*rng;let st='low',from=0,pk=-1;
-    for(let k=0;k<sig.length;k++){
-      if(st==='low'&&sig[k]>tH){st='high';pk=k}
-      else if(st==='high'){if(sig[k]>sig[pk])pk=k;if(sig[k]<tL){
-        let s=pk;for(let j=pk;j>=from;j--)if(sig[j]<sig[s])s=j;
-        let e=k;while(e+1<sig.length&&sig[e+1]<=sig[e]&&sig[e+1]<tH)e++;
-        reps.push({s,pk,e});from=e;st='low'}}
-    }
+async function stopLive(){
+  if(!live)return;live=false;busy=true;
+  const clip=C(),lastT=clip.frames.length?clip.frames[clip.frames.length-1].t:0;
+  const blob=await new Promise(r=>{if(!rec||rec.state==='inactive')return r(null);rec.onstop=()=>r(new Blob(chunks,{type:rec.mimeType||'video/webm'}));rec.stop()});
+  stream.getTracks().forEach(t=>t.stop());vid.srcObject=null;$('lctl').hidden=true;clip.dur=lastT;
+  if(blob&&blob.size){
+    clip.url=URL.createObjectURL(blob);vid.src=clip.url;
+    await new Promise(r=>{vid.onloadedmetadata=r;vid.onerror=r;setTimeout(r,3000)});
+    if(!isFinite(vid.duration)){await seekTo(1e6);await seekTo(0)}
+    /* re-run the model on every recorded frame: the live pass skips frames */
+    let ok=isFinite(vid.duration)&&vid.duration>0;
+    if(ok){await seekTo(Math.min(.5,vid.duration/2));ok=Math.abs(vid.currentTime-Math.min(.5,vid.duration/2))<.1}
+    if(ok){try{const live1=clip.frames;await processVideo(clip,'מנתח מחדש את ההקלטה');if(clip.frames.filter(f=>f.lm).length<live1.filter(f=>f.lm).length*.5){clip.frames=live1;clip.dur=lastT}}catch(e){}}
   }
-  const bar=ex==='squat'?'sh':'wr';
-  const out=reps.map((r,n)=>scoreRep(ex,D,r,n,cm,dir,bar));
-  return {ex,D,sig,lo,hi,reps:out,cm,dir,side:o?'ימין':'שמאל',bar};
+  busy=false;$('pbar').hidden=true;reanalyse();show(ci);
 }
+$('live').onclick=()=>startLive(false);$('stop').onclick=stopLive;
+$('flip').onclick=async()=>{facing=facing==='environment'?'user':'environment';if(live){live=false;try{rec&&rec.stop()}catch(e){}stream.getTracks().forEach(t=>t.stop());clips.splice(ci,1);ci=clips.length-1;busy=false;await new Promise(r=>setTimeout(r,200));startLive(true)}};
 
-function scoreRep(ex,D,{s,pk,e},n,cm,dir,bar){
-  const R=D.slice(s,e+1),top=D[pk];
-  const con=ex==='squat'?D.slice(pk,e+1):D.slice(s,pk+1);
-  const tCon=con[con.length-1].t-con[0].t,tEcc=(e-s)/FPS-tCon;
-  const vy=con.slice(1).map((d,k)=>(con[k].p[bar].y-d.p[bar].y)*cm*FPS);
-  const vPeak=Math.max(0,...smooth(vy,1)),disp=Math.abs(con[0].p[bar].y-con[con.length-1].p[bar].y)*cm,vMean=tCon>0?disp/tCon:0;
-  const off=d=>(d.p[bar].x-d.mf)*dir*cm;
-  const xs=R.map(d=>d.p[bar].x*cm);
-  const notes=[],kv=[];let sc=100;
-  const ded=(cond,amt,cap,txt,good)=>{if(cond){const d=Math.min(cap,Math.max(0,amt));sc-=d;notes.push({f:1,txt,d})}else if(good)notes.push({f:0,txt:good})};
-  const r0=x=>Math.round(x);
-  if(ex==='ohp'){
-    const lock=Math.max(...R.map(d=>d.elb)),tOff=off(top),pathX=Math.max(...xs)-Math.min(...xs),back=-Math.min(...R.map(d=>d.lean));
-    kv.push(['נעילת מרפק',r0(lock)+'°'],['הטיית גו לאחור',r0(Math.max(0,back))+'°'],['סטייה אופקית',r0(pathX)+' ס"מ']);
-    ded(lock<170,(170-lock)*1.2,20,'המרפקים לא ננעלים עד הסוף ('+r0(lock)+'°)','נעילה מלאה למעלה');
-    ded(Math.abs(tOff)>5,(Math.abs(tOff)-5)*1.5,15,'המוט מסיים '+r0(Math.abs(tOff))+' ס"מ '+(tOff>0?'לפני':'מאחורי')+' אמצע כף הרגל','המוט מסיים מעל אמצע כף הרגל');
-    ded(pathX>12,pathX-12,10,'מסלול מוט עקום ('+r0(pathX)+' ס"מ אופקית)');
-    ded(back>10,(back-10)*1.5,20,'הטיית גו לאחור '+r0(back)+'° – הקשתה מותנית');
-    ded(tEcc<.6,(.6-tEcc)*30,12,'ירידת מוט מהירה מדי ('+tEcc.toFixed(1)+' ש\')','ירידה מבוקרת');
-  }else if(ex==='squat'){
-    const depth=(top.p.hp.y-top.p.kn.y)*cm,mism=top.lean-top.shin;
-    const base=med(D.slice(Math.max(0,s-5),s+3).map(d=>d.p.he.y)),rise=Math.max(...R.map(d=>(base-d.p.he.y)*cm));
-    const drift=Math.max(...R.map(d=>Math.abs(off(d))));
-    kv.push(['ברך בתחתית',r0(top.knee)+'°'],['הטיית גו',r0(top.lean)+'°'],['אגן ביחס לברך',(depth>=0?'מתחת ':'מעל ')+r0(Math.abs(depth))+' ס"מ']);
-    ded(depth<-3,(-3-depth)*1.5,25,'עומק מעל מקביל (אגן '+r0(-depth)+' ס"מ מעל הברך)','עומק מקביל ומטה');
-    ded(mism>20,mism-20,15,'הגו נוטה קדימה '+r0(mism)+'° יותר מהשוק');
-    ded(rise>2,(rise-2)*4,15,'העקב מתרומם ('+r0(rise)+' ס"מ)','עקבים על הקרקע');
-    ded(drift>8,(drift-8)*1.5,10,'המוט סוטה '+r0(drift)+' ס"מ מאמצע כף הרגל');
-    ded(tEcc<.8,(.8-tEcc)*25,10,'ירידה מהירה מדי ('+tEcc.toFixed(1)+' ש\')');
-  }else{
-    const lockHip=top.hip,drift=Math.max(...con.map(d=>Math.abs(off(d))));
-    const c40=con[Math.floor(con.length*.4)]||con[0],hipsUp=c40.lean-con[0].lean;
-    kv.push(['נעילת אגן',r0(lockHip)+'°'],['גו בתחילת משיכה',r0(con[0].lean)+'°'],['מרחק מוט מהגוף',r0(drift)+' ס"מ']);
-    ded(lockHip<165,(165-lockHip)*1.2,20,'נעילת אגן חלקית ('+r0(lockHip)+'°)','נעילה מלאה');
-    ded(top.lean<-10,(-top.lean-10)*1.5,10,'הטיה לאחור בנעילה ('+r0(-top.lean)+'°)');
-    ded(drift>8,(drift-8)*1.5,15,'המוט מתרחק מהגוף ('+r0(drift)+' ס"מ מאמצע כף הרגל)','המוט צמוד לגוף');
-    ded(hipsUp>8,(hipsUp-8)*1.5,15,'האגן עולה לפני הכתפיים (הגו נשכב '+r0(hipsUp)+'°)');
-  }
-  kv.push(['מהירות שיא',r0(vPeak)+' ס"מ/ש\''],['מהירות ממוצעת',r0(vMean)+' ס"מ/ש\''],['עלייה / ירידה',tCon.toFixed(1)+' / '+tEcc.toFixed(1)+' ש\'']);
-  const path=R.map(d=>[d.p[bar].x*cm*dir,d.p[bar].y*cm]);
-  notes.sort((a,b)=>b.f-a.f||(b.d||0)-(a.d||0));
-  return {n:n+1,s,pk,e,score:Math.max(0,Math.round(sc)),notes,kv,vPeak,vMean,path};
+/* ---------- analysis over all clips ---------- */
+function reanalyse(){clips.forEach(c=>c.res=PA.analyse(c.frames,ex(),ht()));comb=PA.combine(clips.map(c=>c.res),ex())}
+function show(i){
+  ci=i;const c=C();if(!c)return;curRep=-9;
+  vid.pause();vid.srcObject=null;
+  if(c.url){if(vid.src!==c.url)vid.src=c.url}else vid.removeAttribute('src');
+  sizeTo(c.W||640,c.H||360);
+  $('scrub').max=c.dur||1;['tl','ctl','pn','leg','stage'].forEach(id=>$(id).hidden=false);$('empty').hidden=true;
+  $('fpsinfo').textContent=c.fps?'נותח ב-'+c.fps+' פריימים לשנייה.':'';
+  renderClips();renderSummary();goto(0);
+}
+function renderClips(){
+  const el=$('clips');el.hidden=false;
+  el.innerHTML=clips.map((c,i)=>{const r=c.res,v=r&&!r.err&&r.reps.length?[...new Set(r.reps.map(x=>PA.VIEW[x.view]))].join('+'):'';return '<button data-i="'+i+'" class="'+(i===ci?'cur':'')+'">סרטון '+(i+1)+(v?' · '+v:'')+'</button>'}).join('')+
+    '<label class="sec">+ זווית מסרטון<input type="file" accept="video/*" id="addf"></label><button class="sec" id="addl">+ זווית חיה</button>';
+  el.querySelectorAll('button[data-i]').forEach(b=>b.onclick=()=>show(+b.dataset.i));
+  $('addf').onchange=e=>{const f=e.target.files[0];e.target.value='';loadFile(f,true)};
+  $('addl').onclick=()=>startLive(true);
+}
+function nearest(t){const F=C().frames;let lo=0,hi=F.length-1;while(lo<hi){const m=(lo+hi)>>1;F[m].t<t?lo=m+1:hi=m}if(lo>0&&Math.abs(F[lo-1].t-t)<Math.abs(F[lo].t-t))lo--;return lo}
+function goto(t,keep){
+  const c=C();if(!c||!c.frames.length)return;
+  t=Math.max(0,Math.min(c.dur,t));
+  if(!keep){vid.pause();if(c.url)vid.currentTime=t}
+  $('scrub').value=t;drawFrame(c.frames[nearest(t)],c,t);panel(t);movePh(t);
+}
+$('scrub').addEventListener('input',e=>goto(+e.target.value));
+$('back').onclick=()=>{const F=C().frames,i=nearest(+$('scrub').value);goto(F[Math.max(0,i-1)].t)};
+$('fwd').onclick=()=>{const F=C().frames,i=nearest(+$('scrub').value);goto(F[Math.min(F.length-1,i+1)].t)};
+$('play').onclick=()=>{if(!C()||!C().url)return;if(vid.paused){if(vid.currentTime>=C().dur-.05)vid.currentTime=0;vid.playbackRate=+$('spd').value;vid.play().catch(()=>{})}else vid.pause()};
+$('spd').onchange=()=>{vid.playbackRate=+$('spd').value};
+vid.addEventListener('play',()=>{if(live||busy)return;$('play').textContent='עצור';const loop=()=>{if(vid.paused||live)return;goto(vid.currentTime,true);requestAnimationFrame(loop)};loop()});
+vid.addEventListener('pause',()=>{$('play').textContent='נגן'});
+
+/* ---------- panel beside the video ---------- */
+const lvColor=l=>l==='גבוה'?'var(--ok)':l==='בינוני'?'var(--warn)':'var(--hot)';
+const scColor=s=>s>=85?'var(--ok)':s>=70?'var(--ink)':'var(--hot)';
+function repAt(res,t){return !res||res.err?-1:res.reps.findIndex(r=>t>=r.ts&&t<=r.te)}
+function critRow(c,low){
+  const q=c.cert<.5,ic=q?'<span class="ic q">?</span>':c.bad?'<span class="ic x">✗</span>':'<span class="ic v">✓</span>';
+  return '<li><button data-t="'+c.t+'">'+ic+'<span>'+esc(c.name)+'<span class="tag">'+esc(c.src)+'</span></span><span class="tm">'+fmt(c.t)+'</span><span class="d">'+esc(c.disp)+(c.bad&&c.pen?' · <bdi dir="ltr">−'+Math.round(c.pen)+'</bdi>':'')+(q?' · בגבול שגיאת המדידה':'')+'</span></button></li>';
+}
+function panel(t,isLive){
+  const c=C();if(!c)return;
+  $('ptime').textContent=fmt(t);
+  const f=c.frames[nearest(t)];
+  $('pconf').textContent=f&&f.lm?'ביטחון זיהוי בפריים: '+Math.round(100*[11,12,23,24,25,26,27,28].reduce((s,j)=>s+f.lm[j].v,0)/8)+'%':'אין זיהוי בפריים';
+  const res=c.res;
+  if(!res||res.err){$('prep').innerHTML='<p class="mut">'+(res&&res.err?esc(res.err):isLive?'מחכה לתנועה…':'')+'</p>';$('pang').innerHTML='';return}
+  const d=res.D.reduce((b,x)=>Math.abs(x.t-t)<Math.abs(b.t-t)?x:b,res.D[0]);
+  $('pang').innerHTML=PA.readout(res,d).map(([k,v])=>'<div><b>'+esc(v)+'</b><span>'+k+'</span></div>').join('');
+  let k=repAt(res,t);if(isLive&&k<0&&res.reps.length)k=res.reps.length-1;
+  if(k===curRep&&!isLive)return;curRep=k;markBands();
+  if(k<0){const nx=res.reps.find(r=>r.ts>t);$('prep').innerHTML='<p class="mut" style="margin:0">'+(res.reps.length?'בין '+unit()+'ות. ':'לא זוהו '+unit()+'ות. ')+(nx?'הבאה מתחילה ב-'+fmt(nx.ts):'')+'</p>';return}
+  const r=res.reps[k];
+  $('prep').innerHTML='<div class="rh"><div><h3>'+unit()+' '+r.n+' · '+PA.VIEW[r.view]+(isLive?' (אחרונה)':'')+'</h3><span class="badge" style="color:'+lvColor(r.lvl)+'">ביטחון '+r.lvl+' · '+r.conf+'%</span></div><div class="big" style="color:'+scColor(r.score)+'">'+r.score+'<small> ±'+Math.max(1,Math.round(r.sd))+'</small></div></div>'+
+    (r.why.length?'<ul class="why">'+r.why.map(w=>'<li>'+esc(w)+'</li>').join('')+'</ul>':'')+
+    '<ul class="nl" style="margin-top:10px">'+r.crit.map(x=>critRow(x)).join('')+'</ul>'+
+    (r.skipped.length?'<p class="skip" style="margin-top:8px">לא נבדק בזווית הזו: '+r.skipped.map(s=>esc(s.name)+' (צריך צילום '+s.need+')').join(', ')+'</p>':'')+
+    '<dl class="kv" style="margin-top:10px">'+r.kv.map(([a,b])=>'<dt>'+a+'</dt><dd>'+esc(b)+'</dd>').join('')+'</dl>';
+  $('prep').querySelectorAll('button[data-t]').forEach(b=>b.onclick=()=>{if(!live)goto(+b.dataset.t)});
 }
 
 /* ---------- overlay ---------- */
-function draw(fi){
+const vc=v=>v>.8?'#4fb3e8':v>.5?'#ffd24d':'#ff4d4d';
+function drawFrame(f,c,tt){
   ctx.clearRect(0,0,ov.width,ov.height);
-  const f=frames[fi];if(!f)return;
-  const side=res&&!res.err?(res.side==='ימין'?1:0):-1;
+  if(!f||!f.lm)return;const L=f.lm,res=c&&c.res;
+  let sv=-1;
+  if(res&&!res.err&&res.D.length){const d0=res.D.reduce((b,x)=>Math.abs(x.t-f.t)<Math.abs(b.t-f.t)?x:b,res.D[0]);if(d0.view==='side')sv=d0.visL>=d0.visR?0:1}
   ctx.lineCap='round';
   for(const [a,b] of CONN){
-    const on=side>=0&&a%2===(side?0:1)&&b%2===a%2;
-    ctx.strokeStyle=on?'#4fb3e8':'rgba(255,255,255,.55)';ctx.lineWidth=on?4:2;
-    ctx.beginPath();ctx.moveTo(f[a].x,f[a].y);ctx.lineTo(f[b].x,f[b].y);ctx.stroke();
+    const on=sv>=0&&a%2===(sv?0:1)&&b%2===a%2;
+    ctx.strokeStyle=on?'rgba(79,179,232,.95)':'rgba(255,255,255,.6)';ctx.lineWidth=on?4:2;
+    ctx.beginPath();ctx.moveTo(L[a].x,L[a].y);ctx.lineTo(L[b].x,L[b].y);ctx.stroke();
   }
-  ctx.fillStyle='#fff';for(let j=11;j<33;j++){ctx.beginPath();ctx.arc(f[j].x,f[j].y,3,0,7);ctx.fill()}
+  for(let j=11;j<33;j++){ctx.fillStyle=vc(L[j].v);ctx.beginPath();ctx.arc(L[j].x,L[j].y,j>=23&&j<=28?5:3.5,0,7);ctx.fill()}
   if(!res||res.err)return;
-  const k=res.D.findIndex(d=>d.i>=fi);if(k<0)return;
-  const rep=res.reps.find(r=>k>=r.s&&k<=r.e);
-  const o=side,b=res.bar==='sh'?11+o:15+o;
-  if(rep){
-    ctx.strokeStyle='#ff7a1a';ctx.lineWidth=3;ctx.beginPath();
-    for(let j=rep.s;j<=k;j++){const q=frames[res.D[j].i][b];j===rep.s?ctx.moveTo(q.x,q.y):ctx.lineTo(q.x,q.y)}
-    ctx.stroke();
-    const fs=Math.round(ov.height/16);ctx.font='800 '+fs+'px Heebo,sans-serif';
-    const txt='חזרה '+rep.n+' · '+rep.score;const w=ctx.measureText(txt).width+fs;
-    ctx.fillStyle='rgba(11,23,38,.8)';ctx.fillRect(ov.width-w-10,10,w,fs*1.5);
-    ctx.fillStyle='#fff';ctx.textAlign='right';ctx.fillText(txt,ov.width-10-fs/2,10+fs*1.1);
-  }
-  const d=res.D[k];const j=res.ex==='ohp'?['elb','el']:res.ex==='squat'?['knee','kn']:['hip','hp'];
-  const q=d.p[j[1]];ctx.font='700 '+Math.round(ov.height/24)+'px Heebo,sans-serif';ctx.textAlign='left';
-  ctx.fillStyle='#ffe14d';ctx.fillText(Math.round(d[j[0]])+'°',q.x+10,q.y-8);
+  const t=tt==null?f.t:tt,sc=ov.width/(ov.clientWidth||ov.width),fs=Math.round(15*sc);
+  ctx.font='700 '+fs+'px Heebo,sans-serif';ctx.textAlign='left';
+  const label=(txt,p)=>{const w=ctx.measureText(txt).width;ctx.fillStyle='rgba(11,23,38,.75)';ctx.fillRect(p.x+8,p.y-fs-4,w+8,fs+6);ctx.fillStyle='#fff';ctx.fillText(txt,p.x+12,p.y-4)};
+  const d=res.D.reduce((b,x)=>Math.abs(x.t-t)<Math.abs(b.t-t)?x:b,res.D[0]);
+  if(res.ex==='jump'){ctx.setLineDash([8,6]);ctx.strokeStyle='rgba(255,255,255,.7)';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,res.ground);ctx.lineTo(ov.width,res.ground);ctx.stroke();ctx.setLineDash([])}
+  const ro=PA.readout(res,d),o=d.visL>=d.visR?0:1;
+  if(d.view==='side')label(ro[0][1],L[(res.ex==='ohp'?13:res.ex==='dl'?23:25)+o]);
+  else if(res.ex==='jump'){label(ro[0][1],L[25]);label(ro[1][1],L[26])}
+  const k=repAt(res,t);
+  if(k>=0){const r=res.reps[k],txt=unit()+' '+r.n+' · \u200E'+r.score+' ±'+Math.max(1,Math.round(r.sd))+'\u200E',F=Math.round(fs*1.25);ctx.font='800 '+F+'px Heebo,sans-serif';ctx.textAlign='right';
+    const w=ctx.measureText(txt).width+F;ctx.fillStyle='rgba(11,23,38,.8)';ctx.fillRect(ov.width-w-8,8,w,F*1.5);ctx.fillStyle=r.score>=85?'#4fd18f':r.score>=70?'#fff':'#ff9a4d';ctx.fillText(txt,ov.width-8-F/2,8+F*1.1)}
 }
-function loop(){if(!vid.paused){draw(Math.min(frames.length-1,Math.round(vid.currentTime*FPS)));requestAnimationFrame(loop)}}
-vid.addEventListener('play',()=>{$('play').textContent='עצור';loop()});
-vid.addEventListener('pause',()=>{$('play').textContent='נגן'});
-vid.addEventListener('seeked',()=>{if(!busy&&vid.paused)draw(Math.round(vid.currentTime*FPS))});
-$('play').onclick=()=>{vid.playbackRate=1;vid.paused?vid.play().catch(()=>{}):vid.pause()};
-$('slow').onclick=()=>{vid.playbackRate=.25;vid.play().catch(()=>{})};
-$('stage').onclick=e=>{if(!busy&&res&&e.target===vid)vid.paused?vid.play():vid.pause()};
 
-/* ---------- results ---------- */
-const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-function render(){
-  if(res.err){say(res.err);return}
-  const R=res.reps;
-  if(!R.length){say('לא זוהו חזרות. ודאו שהתרגיל הנכון נבחר ושהצילום מהצד.');}
-  else say('צד מנותח: '+res.side+' · '+R.length+' חזרות');
-  const avg=R.length?Math.round(R.reduce((s,r)=>s+r.score,0)/R.length):0;
-  const vl=R.length>1&&R[0].vMean>0?Math.round(100*(1-R[R.length-1].vMean/R[0].vMean)):null;
-  $('sum').innerHTML=[[R.length,'חזרות'],[R.length?avg:'–','ציון ממוצע'],[R.length?R.map(r=>r.score).join(' · '):'–','ציונים'],[vl==null?'–':vl+'%','ירידת מהירות בסט']]
-    .map(([b,s])=>'<div><b>'+esc(b)+'</b><span>'+s+'</span></div>').join('');
-  $('sum').hidden=false;$('res').hidden=!R.length;
-  $('reps').innerHTML=R.map(r=>'<article class="rep"><h3>חזרה '+r.n+'</h3><div class="sc" style="color:'+(r.score>=85?'var(--ok)':r.score>=70?'var(--ink)':'var(--hot)')+'">'+r.score+'</div>'+
-    pathSvg(r.path)+'<dl>'+r.kv.map(([k,v])=>'<dt>'+k+'</dt><dd>'+esc(v)+'</dd>').join('')+'</dl><ul>'+
-    r.notes.map(x=>'<li class="'+(x.f?'f':'g')+'">'+esc(x.txt)+(x.f?' <span class="mut">(−'+Math.round(x.d)+')</span>':'')+'</li>').join('')+'</ul></article>').join('');
-  $('chartcap').textContent=(res.ex==='ohp'?'גובה שורש כף היד מעל הכתף':res.ex==='squat'?'כיפוף ברך':'זווית אגן')+' לאורך הסרטון; כל רצועה היא חזרה. לחצו על רצועה כדי לקפוץ אליה.';
-  drawChart();
+/* ---------- report ---------- */
+function markBands(){
+  $('bands').querySelectorAll('b').forEach((b,i)=>b.classList.toggle('cur',i===curRep));
+  $('chips').querySelectorAll('button').forEach((b,i)=>b.classList.toggle('cur',i===curRep));
 }
-function pathSvg(p){
-  const xs=p.map(q=>q[0]),ys=p.map(q=>q[1]);const mx=(Math.max(...xs)+Math.min(...xs))/2,y0=Math.min(...ys),h=Math.max(10,Math.max(...ys)-y0);
-  const k=140/Math.max(h,40);
-  const d=p.map((q,i)=>(i?'L':'M')+(46+(q[0]-mx)*k).toFixed(1)+' '+(5+(q[1]-y0)*k).toFixed(1)).join('');
-  return '<svg viewBox="0 0 92 150" aria-label="מסלול מוט"><line x1="46" y1="0" x2="46" y2="150" stroke="var(--line)" stroke-dasharray="3 3"/><path d="'+d+'" fill="none" stroke="var(--hot)" stroke-width="2.5" stroke-linejoin="round"/><text x="46" y="148" font-size="10" text-anchor="middle" fill="var(--mut)">מסלול מוט</text></svg>';
+function renderSummary(){
+  $('res').hidden=false;const c=C(),res=c.res,K=comb;
+  if(!K||!K.n){$('ovw').innerHTML='<p style="margin:0">'+(res&&res.err?esc(res.err):'לא זוהו '+unit()+'ות. בדקו שנבחר התרגיל הנכון ושכל הגוף בפריים.')+'</p>';$('ctab').innerHTML='';$('chips').innerHTML='';$('chart').innerHTML='';$('bands').innerHTML='';return}
+  const miss=K.crit.filter(x=>!x.n);
+  const lines=[];
+  lines.push(K.n+' '+(ex()==='jump'?'קפיצות':'חזרות')+' מ-'+clips.length+' סרטונים. נבדקו '+(K.crit.length-miss.length)+' מתוך '+K.crit.length+' קריטריונים.');
+  if(miss.length)lines.push('חסר: '+miss.map(x=>esc(x.name)+' (צריך צילום '+x.need+')').join(', ')+'.');
+  if(K.less)lines.push('LESS: '+K.less.errs+' שגיאות מתוך '+K.less.of+' פריטים שנבדקו.');
+  if(K.bsa)lines.push('BSA: '+K.bsa.ok+' מתוך '+K.bsa.of+' קריטריונים תקינים ברוב החזרות.');
+  if(K.vl.length)lines.push('ירידת מהירות בסט: '+K.vl.map(v=>v+'%').join(', ')+(ex()==='squat'?' (בסקוואט: כ-20% רחוק מכשל, 40–50% קרוב לכשל).':'.'));
+  if(ex()==='jump'){const hs=clips.flatMap(x=>x.res&&!x.res.err?x.res.reps:[]);if(hs.length){const b=hs.reduce((a,x)=>x.hFT>a.hFT?x:a);lines.push('קפיצה הכי גבוהה: '+b.hFT.toFixed(1)+' ± '+b.hErr.toFixed(1)+' ס"מ.')}}
+  $('ovw').innerHTML='<div><div class="big" style="color:'+scColor(K.score)+'">'+K.score+'<small> ±'+Math.max(1,Math.round(K.sd))+'</small></div><span class="badge" style="color:'+lvColor(K.lvl)+'">ביטחון '+K.lvl+' · '+K.conf+'%</span></div><div class="cov">'+lines.map(l=>'<div>'+l+'</div>').join('')+'</div>';
+  $('ctab').innerHTML='<thead><tr><th>קריטריון</th><th>מקור</th><th>נכשל</th><th>הורדה</th><th>ודאות</th></tr></thead><tbody>'+K.crit.map(x=>'<tr><td data-l="קריטריון"><b>'+esc(x.name)+'</b></td><td data-l="מקור">'+esc(x.src)+'</td>'+(x.n?'<td class="n" data-l="נכשל">'+x.bad+'/'+x.n+'</td><td class="n" data-l="הורדה"><bdi dir="ltr">'+(x.pen?'−'+x.pen.toFixed(1):'0')+'</bdi></td><td class="n" data-l="ודאות">'+Math.round(x.cert*100)+'%</td>':'<td class="n" data-l="נכשל">לא נבדק</td><td></td><td class="n" data-l="חסר">צריך צילום '+x.need+'</td>')+'</tr>').join('')+'</tbody>';
+  const R=res&&!res.err?res.reps:[];
+  $('bands').innerHTML=R.map(r=>'<b style="left:'+(100*r.ts/c.dur)+'%;width:'+Math.max(.6,100*(r.te-r.ts)/c.dur)+'%"></b>').join('');
+  $('chips').innerHTML=R.map(r=>'<button data-t="'+r.ts+'">'+r.n+' · '+r.score+' <small>'+PA.VIEW[r.view]+'</small> <small style="color:'+lvColor(r.lvl)+'">●</small></button>').join('');
+  $('chips').querySelectorAll('button').forEach(b=>b.onclick=()=>goto(+b.dataset.t+.01));
+  $('cap').textContent='סרטון '+(ci+1)+': '+(ex()==='ohp'?'גובה שורש כף היד מעל הכתף':ex()==='squat'?'ירידת האגן':ex()==='dl'?'גובה הכתפיים':'גובה האגן (ס"מ)')+'. רצועות = '+(ex()==='jump'?'קפיצות':'חזרות')+'. לחיצה על הגרף קופצת לרגע הזה.';
+  drawChart();markBands();
 }
 const svg=$('chart');
 function drawChart(){
-  if(!res||res.err||!res.reps.length)return;
-  const Wd=svg.clientWidth,Hd=svg.clientHeight,pad=8,T=frames.length/FPS;
+  const c=C();if(!c||!c.res||c.res.err||!c.res.D.length||$('res').hidden)return;
+  const res=c.res,Wd=svg.clientWidth,Hd=svg.clientHeight,p=6,T=c.dur||1;
   const lo=Math.min(...res.sig),hi=Math.max(...res.sig);
-  const X=t=>pad+(Wd-2*pad)*t/T,Y=v=>Hd-pad-(Hd-2*pad)*(v-lo)/((hi-lo)||1);
-  const bands=res.reps.map(r=>{const a=X(res.D[r.s].t),b=X(res.D[r.e].t);return '<g class="rb" data-t="'+res.D[r.s].t+'" style="cursor:pointer"><rect x="'+a+'" y="0" width="'+Math.max(2,b-a)+'" height="'+Hd+'" fill="var(--sky)" opacity=".16"/><text x="'+(a+b)/2+'" y="16" text-anchor="middle" font-size="13" font-weight="700" fill="var(--skyd)">'+r.n+'</text></g>'}).join('');
-  const line=res.D.map((d,k)=>(k?'L':'M')+X(d.t).toFixed(1)+' '+Y(res.sig[k]).toFixed(1)).join('');
-  svg.innerHTML=bands+'<path d="'+line+'" fill="none" stroke="var(--ink)" stroke-width="2"/>';
-  svg.querySelectorAll('.rb').forEach(g=>g.onclick=()=>{vid.pause();seek(+g.dataset.t);window.scrollTo({top:$('stage').offsetTop-10,behavior:'smooth'})});
+  const X=t=>p+(Wd-2*p)*t/T,Y=v=>Hd-p-(Hd-2*p)*(v-lo)/((hi-lo)||1);
+  svg.innerHTML=res.reps.map(r=>'<rect x="'+X(r.ts)+'" y="0" width="'+Math.max(2,X(r.te)-X(r.ts))+'" height="'+Hd+'" fill="var(--sky)" opacity=".18"/><text x="'+(X(r.ts)+X(r.te))/2+'" y="15" text-anchor="middle" font-size="13" font-weight="700" fill="var(--skyd)">'+r.n+'</text>').join('')+
+    '<path d="'+res.D.map((d,k)=>(k?'L':'M')+X(d.t).toFixed(1)+' '+Y(res.sig[k]).toFixed(1)).join('')+'" fill="none" stroke="var(--ink)" stroke-width="2"/><line id="ph" y1="0" y2="'+Hd+'" stroke="var(--hot)" stroke-width="2"/>';
+  movePh(+$('scrub').value);
+  svg.onclick=e=>{const b=svg.getBoundingClientRect();goto((e.clientX-b.left-p)/(Wd-2*p)*T)};
 }
+function movePh(t){const l=document.getElementById('ph'),c=C();if(l&&c){const x=6+(svg.clientWidth-12)*t/(c.dur||1);l.setAttribute('x1',x);l.setAttribute('x2',x)}}
 const ro=new ResizeObserver(drawChart);ro.observe(svg);
 
 $('copy').onclick=()=>{
-  if(!res||res.err)return;
-  const t=[EX[res.ex]+' – '+res.reps.length+' חזרות'].concat(res.reps.map(r=>'חזרה '+r.n+': '+r.score+'\n'+r.kv.map(([k,v])=>'  '+k+': '+v).join('\n')+'\n'+r.notes.map(x=>'  '+(x.f?'✗ ':'✓ ')+x.txt).join('\n'))).join('\n\n');
-  navigator.clipboard.writeText(t).then(()=>say('הדוח הועתק'),()=>say('ההעתקה נחסמה בדפדפן'));
+  if(!comb||!comb.n)return;
+  const L=[EX[ex()]+': ציון '+comb.score+' ±'+Math.max(1,Math.round(comb.sd))+', ביטחון '+comb.lvl+' ('+comb.conf+'%)'];
+  comb.crit.forEach(x=>L.push('  '+x.name+' ['+x.src+']: '+(x.n?x.bad+'/'+x.n+' נכשלו':'לא נבדק')));
+  clips.forEach((c,i)=>{if(!c.res||c.res.err)return;c.res.reps.forEach(r=>{L.push('\nסרטון '+(i+1)+', '+unit()+' '+r.n+' ('+PA.VIEW[r.view]+'): '+r.score+' ±'+Math.max(1,Math.round(r.sd))+', ביטחון '+r.conf+'%');r.crit.forEach(x=>L.push('  '+(x.cert<.5?'? ':x.bad?'✗ ':'✓ ')+x.name+': '+x.disp));r.kv.forEach(([a,b])=>L.push('  '+a+': '+b))})});
+  navigator.clipboard.writeText(L.join('\n')).then(()=>{$('copy').textContent='הועתק'},()=>{$('copy').textContent='ההעתקה נחסמה'});
+  setTimeout(()=>{$('copy').textContent='העתק דוח'},2000);
 };
-['cam','pick'].forEach(id=>$(id).addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';load(f).catch(()=>{})}));
-$('ex').onchange=$('ht').onchange=()=>{if(frames.length&&!busy){res=analyse($('ex').value,+$('ht').value||175);render();draw(Math.round(vid.currentTime*FPS))}};
+['cam','pick'].forEach(id=>$(id).addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';loadFile(f,false)}));
+const redo=()=>{$('hint').textContent=HINT[ex()];if(clips.length&&!busy&&!live){reanalyse();show(ci)}};
+$('ex').onchange=redo;$('ht').onchange=redo;
 }
 </script>
 </body>
