@@ -158,7 +158,7 @@ label.btn:focus-within,label.sec:focus-within{outline:3px solid var(--sky)}
 
 <style>
 .ov{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 24px;align-items:start;background:var(--card);border-radius:16px;padding:18px}
-.ov .big{font-size:64px}
+.ov .big{font-size:64px}.pl{margin:4px 0 0;padding-inline-start:18px}.pl li{margin-bottom:6px}.pl a{color:inherit;font-weight:700}
 .cov{display:grid;gap:4px;font-size:15px}
 .ctab{width:100%;border-collapse:collapse;font-size:14px;margin-top:14px}
 .ctab th,.ctab td{text-align:start;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
@@ -176,10 +176,13 @@ details li{margin-bottom:6px}
 <section class="band" id="res" hidden style="padding-top:0"><div class="wrap">
   <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px"><h2 style="margin:0;flex:1">סיכום</h2><div class="clips" id="scope" style="margin:0"></div></div>
   <div class="ov" id="ovw"></div>
-  <table class="ctab stack" id="ctab"></table>
   <div class="chips" id="chips"></div>
-  <div class="fig" dir="ltr"><svg id="chart"></svg></div>
-  <p class="mut" id="cap"></p>
+  <details id="techd"><summary>פרטים טכניים</summary>
+    <div class="cov" id="tech" style="margin-top:6px"></div>
+    <table class="ctab stack" id="ctab"></table>
+    <div class="fig" dir="ltr"><svg id="chart"></svg></div>
+    <p class="mut" id="cap"></p>
+  </details>
   <details>
     <summary>על מה מבוססים הקריטריונים והביטחון</summary>
     <ul>
@@ -369,11 +372,54 @@ function wf(r){
     P.map((x,i)=>'<i data-t="'+x.t+'" data-id="'+x.id+'" data-bad="1" title="'+esc(x.name)+'" style="width:'+(100*x.pen/tot)+'%;background:'+WFC[i%5]+(selCrit===x.id?';outline:2px solid #4fd18f;outline-offset:-2px':'')+'"></i>').join('')+'</div>'+
     '<div class="wfl">'+P.map((x,i)=>'<span data-t="'+x.t+'" data-id="'+x.id+'" data-bad="1"><b style="background:'+WFC[i%5]+'"></b>−'+Math.round(x.pen)+' '+esc(x.name)+'</span>').join('')+'</div></div>';
 }
+
+/* ---------- plain-language wording ---------- */
+const PL={
+ 'squat:depth':['לא ירדת מספיק עמוק: האגן נשאר מעל גובה הברך','לרדת עד שהירך לפחות מקבילה לרצפה'],
+ 'squat:trunk':['הגו נטה קדימה הרבה יותר מהשוק','להשאיר חזה למעלה, שהגב והשוק יהיו בערך מקבילים'],
+ 'squat:heel':['העקבים עלו מהרצפה','משקל על כל כף הרגל. אם זה חוזר, לבדוק טווח תנועה בקרסול'],
+ 'squat:kasr':['הברכיים נכנסו פנימה','לדחוף את הברכיים החוצה, בקו עם האצבעות'],
+ 'squat:hips':['האגן זז הצידה','לחלק את המשקל שווה בין שתי הרגליים'],
+ 'squat:tempo':['הירידה מהירה מדי ביחס לעלייה','לרדת לאט ומבוקר'],
+ 'squat:bar':['המוט לא נשאר מעל אמצע כף הרגל','לשמור את המוט מעל אמצע כף הרגל לאורך כל התנועה'],
+ 'ohp:lock':['הידיים לא ננעלו עד הסוף למעלה','ליישר את המרפקים עד הסוף'],
+ 'ohp:top':['המוט לא סיים מעל אמצע כף הרגל','לסיים עם המוט מעל הראש, לא לפניו'],
+ 'ohp:back':['הגב התקשת לאחור','לכווץ בטן וישבן בזמן הלחיצה'],
+ 'ohp:level':['המוט לא מאוזן','לדחוף בשתי הידיים באותו קצב'],
+ 'ohp:lat':['הגו נטה הצידה','לעמוד ישר, משקל שווה על שתי הרגליים'],
+ 'ohp:path':['מסלול המוט לא ישר','להזיז את הראש אחורה ולדחוף ישר למעלה'],
+ 'dl:lock':['לא נעלת את האגן עד הסוף למעלה','לסיים בעמידה זקופה, ישבן מכווץ'],
+ 'dl:hyper':['נטית לאחור בסוף','לעצור בעמידה זקופה, בלי להישען אחורה'],
+ 'dl:bar':['המוט התרחק מהגוף','להחזיק את המוט צמוד לרגליים'],
+ 'dl:hips':['האגן עלה לפני הכתפיים','להרים חזה ואגן יחד'],
+ 'dl:kasr':['הברכיים נכנסו פנימה','לדחוף את הברכיים החוצה'],
+ 'dl:shift':['הגוף זז הצידה','משקל שווה על שתי הרגליים'],
+ 'jump:kIC':['נחתת עם ברכיים כמעט ישרות','לנחות רך, עם ברכיים מכופפות כבר ברגע המגע'],
+ 'jump:kDisp':['לא ספגת מספיק בברכיים אחרי הנחיתה','לשקוע לכיפוף עמוק יותר אחרי המגע'],
+ 'jump:tIC':['הגו זקוף מדי בנחיתה','להטות מעט קדימה כשנוחתים'],
+ 'jump:tDisp':['הגו לא המשיך להתכופף בספיגה','לתת לגו להתכופף קדימה בזמן הספיגה'],
+ 'jump:sym':['רגל אחת נחתה לפני השנייה','לנחות על שתי הרגליים יחד'],
+ 'jump:latT':['הגו נטה הצידה בנחיתה','לנחות עם גו זקוף מהצד'],
+ 'jump:mkIC':['ברך נכנסה פנימה ברגע הנחיתה','ברכיים מעל האצבעות'],
+ 'jump:mkMax':['הברכיים קרסו פנימה בספיגה','ברכיים מעל האצבעות לאורך כל הנחיתה'],
+ 'jump:wide':['עמידת הנחיתה רחבה מדי','לנחות ברוחב כתפיים'],
+ 'jump:narrow':['עמידת הנחיתה צרה מדי','לנחות ברוחב כתפיים'],
+ 'jump:asym':['רגל אחת סופגת יותר מהשנייה','לחלק את הנחיתה שווה בין הרגליים'],
+ 'jump:shift':['ברחת הצידה בנחיתה','לנחות באותו מקום שממנו קפצת']};
+const pl=id=>PL[ex()+':'+id]||[id,''];
+const trustWord=l=>l==='גבוה'?'המדידה אמינה':l==='בינוני'?'המדידה די אמינה, חלק מהערכים קרובים לגבול':'המדידה לא אמינה, כדאי לצלם שוב';
+const verdict=s=>s>=85?'טכניקה טובה':s>=70?'טכניקה סבירה, יש מה לשפר':'יש כמה דברים לתקן';
+/* combined view of the criteria over a set of reps, in words */
+function plainSum(reps){
+  const by={};reps.forEach(r=>r.crit.forEach(c=>{const o=by[c.id]=by[c.id]||{id:c.id,n:0,bad:0,sure:0,pen:0,t:null};o.n++;if(c.bad){o.bad++;o.pen+=c.pen;if(c.cert>=.5){o.sure++;if(o.t==null)o.t=c.t}}}));
+  const L=Object.values(by);
+  return {fix:L.filter(o=>o.sure>0&&o.sure/o.n>=.5).sort((a,b)=>b.pen-a.pen),some:L.filter(o=>o.sure>0&&o.sure/o.n<.5),maybe:L.filter(o=>o.bad&&!o.sure),ok:L.filter(o=>!o.bad)};
+}
 function panel(t,isLive){
   const c=C();if(!c)return;
   $('ptime').textContent=fmt(t);
   const f=c.frames[nearest(t)];
-  $('pconf').textContent=f&&f.lm?'ביטחון זיהוי בפריים: '+Math.round(100*[11,12,23,24,25,26,27,28].reduce((s,j)=>s+f.lm[j].v,0)/8)+'%':'אין זיהוי בפריים';
+  $('pconf').textContent=f&&f.lm?'':'הגוף לא זוהה בפריים הזה';
   const res=c.res;
   if(!res||res.err){$('prep').innerHTML='<p class="mut">'+(res&&res.err?esc(res.err):isLive?'מחכה לתנועה…':'')+'</p>';$('pang').innerHTML='';return}
   const d=res.D.reduce((b,x)=>Math.abs(x.t-t)<Math.abs(b.t-t)?x:b,res.D[0]);
@@ -382,11 +428,17 @@ function panel(t,isLive){
   if(k===curRep&&!isLive)return;curRep=k;markBands();
   if(k<0){const nx=res.reps.find(r=>r.ts>t);$('prep').innerHTML='<p class="mut" style="margin:0">'+(res.reps.length?'בין '+unit()+'ות. ':'לא זוהו '+unit()+'ות. ')+(nx?'הבאה מתחילה ב-'+fmt(nx.ts):'')+'</p>';return}
   const r=res.reps[k];
-  $('prep').innerHTML='<div class="rh"><div><h3>'+unit()+' '+r.n+' · '+PA.VIEW[r.view]+(isLive?' (אחרונה)':'')+'</h3><span class="badge" style="color:'+lvColor(r.lvl)+'">ביטחון '+r.lvl+' · '+r.conf+'%</span></div><div class="big" style="color:'+scColor(r.score)+'">'+r.score+'<small> ±'+Math.max(1,Math.round(r.sd))+'</small></div></div>'+
+  const fixes=r.crit.filter(x=>x.bad&&x.cert>=.5),maybe=r.crit.filter(x=>x.bad&&x.cert<.5),oks=r.crit.filter(x=>!x.bad);
+  const item=(x,q)=>'<li><button data-t="'+x.t+'" data-id="'+x.id+'" data-bad="1"'+(selCrit===x.id?' style="border-color:#4fd18f;border-width:2px"':'')+'><span class="ic '+(q?'q':'x')+'">'+(q?'?':'✗')+'</span><span>'+esc(q?'אולי: '+pl(x.id)[0]:pl(x.id)[0])+'</span><span class="tm">'+fmt(x.t)+'</span><span class="d">'+esc(q?'קרוב לגבול, לבדוק בעין':pl(x.id)[1])+(x.flag?' · '+esc(x.flag):'')+'</span></button></li>';
+  $('prep').innerHTML='<div class="rh"><div><h3>'+unit()+' '+r.n+(isLive?' (אחרונה)':'')+'</h3><span class="badge" style="color:'+lvColor(r.lvl)+'">'+trustWord(r.lvl).split(',')[0]+'</span></div><div class="big" style="color:'+scColor(r.score)+'">'+r.score+'</div></div>'+
+    (fixes.length||maybe.length?'<ul class="nl" style="margin-top:10px">'+fixes.map(x=>item(x,0)).join('')+maybe.map(x=>item(x,1)).join('')+'</ul><p class="mut" style="margin:6px 0 0;font-size:13px">לחיצה על שורה מראה בירוק מקווקו איך זה היה נראה תקין.</p>':'<p style="margin:10px 0 0">לא נמצאו טעויות בחזרה הזו.</p>')+
+    (oks.length?'<p style="margin:10px 0 0;font-size:15px"><span style="color:var(--ok);font-weight:700">✓ תקין:</span> '+oks.map(x=>esc(x.name)).join(' · ')+'</p>':'')+
+    '<details style="margin-top:6px"><summary>פרטים טכניים</summary>'+
+    '<p class="mut" style="margin:4px 0">ציון '+r.score+' ±'+Math.max(1,Math.round(r.sd))+' · ביטחון '+r.conf+'% · צילום מ'+PA.VIEW[r.view]+'</p>'+
     (r.why.length?'<ul class="why">'+r.why.map(w=>'<li>'+esc(w)+'</li>').join('')+'</ul>':'')+
     wf(r)+'<ul class="nl" style="margin-top:10px">'+r.crit.map(x=>critRow(x)).join('')+'</ul>'+
     (r.skipped.length?'<p class="skip" style="margin-top:8px">לא נבדק בזווית הזו: '+r.skipped.map(s=>esc(s.name)+' (צריך צילום '+s.need+')').join(', ')+'</p>':'')+
-    '<dl class="kv" style="margin-top:10px">'+r.kv.map(([a,b])=>'<dt>'+a+'</dt><dd>'+esc(b)+'</dd>').join('')+'</dl>';
+    '<dl class="kv" style="margin-top:10px">'+r.kv.map(([a,b])=>'<dt>'+a+'</dt><dd>'+esc(b)+'</dd>').join('')+'</dl></details>';
   $('prep').querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{if(live)return;const id=b.dataset.id;selCrit=b.dataset.bad&&selCrit!==id?id:null;curRep=-9;goto(+b.dataset.t)});
 }
 
@@ -506,7 +558,17 @@ function renderSummary(){
   if(K.bsa)lines.push('BSA: '+K.bsa.ok+' מתוך '+K.bsa.of+' קריטריונים תקינים ברוב החזרות.');
   if(K.vl.length)lines.push('ירידת מהירות בסט: '+K.vl.map(v=>v+'%').join(', ')+(ex()==='squat'?' (בסקוואט: כ-20% רחוק מכשל, 40–50% קרוב לכשל).':'.'));
   if(ex()==='jump'){const hs=sumClips().flatMap(x=>x.res&&!x.res.err?x.res.reps:[]);if(hs.length){const b=hs.reduce((a,x)=>x.hFT>a.hFT?x:a);lines.push('קפיצה הכי גבוהה: '+b.hFT.toFixed(1)+' ± '+b.hErr.toFixed(1)+' ס"מ.')}}
-  $('ovw').innerHTML='<div><div class="big" style="color:'+scColor(K.score)+'">'+K.score+'<small> ±'+Math.max(1,Math.round(K.sd))+'</small></div><span class="badge" style="color:'+lvColor(K.lvl)+'">ביטחון '+K.lvl+' · '+K.conf+'%</span></div><div class="cov">'+lines.map(l=>'<div>'+l+'</div>').join('')+'</div>';
+  const reps=sumClips().flatMap(x=>x.res&&!x.res.err?x.res.reps:[]),PS=plainSum(reps),W=[];
+  W.push('<b>'+verdict(K.score)+'.</b> '+trustWord(K.lvl)+'.');
+  if(ex()==='jump'&&reps.length){const b=reps.reduce((a,x)=>x.hFT>a.hFT?x:a);W.push('קפיצה הכי גבוהה: '+b.hFT.toFixed(0)+' ס"מ (± '+Math.max(1,Math.round(b.hErr))+').')}
+  if(PS.fix.length)W.push('<b>לתקן:</b><ul class="pl">'+PS.fix.map(o=>'<li><a href="#" data-t="'+o.t+'" data-id="'+o.id+'">'+esc(pl(o.id)[0])+'</a> <span class="mut">('+o.sure+' מתוך '+o.n+')</span><br><span class="mut">'+esc(pl(o.id)[1])+'</span></li>').join('')+'</ul>');
+  if(PS.some.length)W.push('<b>לפעמים:</b> '+PS.some.map(o=>esc(pl(o.id)[0])+' ('+o.sure+' מתוך '+o.n+')').join('; ')+'.');
+  if(PS.maybe.length)W.push('<b>לא בטוח, כדאי לבדוק בעין:</b> '+PS.maybe.map(o=>esc(pl(o.id)[0])).join('; ')+'.');
+  if(PS.ok.length)W.push('<b>תקין:</b> '+PS.ok.map(o=>esc(K.crit.find(c=>c.id===o.id).name)).join(' · ')+'.');
+  if(miss.length){const need=[...new Set(miss.map(x=>x.need))];W.push('<b>לא נבדק:</b> '+miss.map(x=>esc(x.name)).join(', ')+'. כדי לבדוק, צלמו גם '+need.join(' / ')+'.')}
+  $('ovw').innerHTML='<div><div class="big" style="color:'+scColor(K.score)+'">'+K.score+'</div><span class="mut">מתוך 100</span></div><div class="cov">'+W.map(l=>'<div>'+l+'</div>').join('')+'</div>';
+  $('ovw').querySelectorAll('a[data-t]').forEach(a=>a.onclick=e=>{e.preventDefault();const o=reps.find(r=>r.crit.some(c=>c.id===a.dataset.id&&Math.abs(c.t-+a.dataset.t)<1e-6));selCrit=a.dataset.id;curRep=-9;goto(+a.dataset.t);$('stage').scrollIntoView({behavior:'smooth',block:'start'})});
+  $('tech').innerHTML=lines.map(l=>'<div>'+l+'</div>').join('')+'<div>ציון '+K.score+' ±'+Math.max(1,Math.round(K.sd))+', ביטחון '+K.conf+'%.</div>';
   $('ctab').innerHTML='<thead><tr><th>קריטריון</th><th>מקור</th><th>נכשל</th><th>הורדה</th><th>ודאות</th></tr></thead><tbody>'+K.crit.map(x=>'<tr><td data-l="קריטריון"><b>'+esc(x.name)+'</b></td><td data-l="מקור">'+esc(x.src)+'</td>'+(x.n?'<td class="n" data-l="נכשל">'+x.bad+'/'+x.n+'</td><td class="n" data-l="הורדה"><bdi dir="ltr">'+(x.pen?'−'+x.pen.toFixed(1):'0')+'</bdi></td><td class="n" data-l="ודאות">'+Math.round(x.cert*100)+'%</td>':'<td class="n" data-l="נכשל">לא נבדק</td><td></td><td class="n" data-l="חסר">צריך צילום '+x.need+'</td>')+'</tr>').join('')+'</tbody>';
   const R=res&&!res.err?res.reps:[];
   $('bands').innerHTML=R.map(r=>'<b style="left:'+(100*r.ts/c.dur)+'%;width:'+Math.max(.6,100*(r.te-r.ts)/c.dur)+'%"></b>').join('');
@@ -541,16 +603,15 @@ $('copy').onclick=()=>{
 /* ---------- WhatsApp export ---------- */
 function waText(){
   const K=sumK();if(!K||!K.n)return '';
-  const L=['*'+EX[ex()]+': ציון '+K.score+' ±'+Math.max(1,Math.round(K.sd))+'*','ביטחון '+K.lvl+' ('+K.conf+'%) · '+K.n+' '+(ex()==='jump'?'קפיצות':'חזרות')];
-  if(ex()==='jump'){const hs=sumClips().flatMap(x=>x.res&&!x.res.err?x.res.reps:[]);if(hs.length){const b=hs.reduce((a,x)=>x.hFT>a.hFT?x:a);L.push('קפיצה הכי גבוהה: '+b.hFT.toFixed(1)+' ± '+b.hErr.toFixed(1)+' ס"מ')}}
-  if(K.less)L.push('LESS: '+K.less.errs+' שגיאות מתוך '+K.less.of);
-  if(K.bsa)L.push('BSA: '+K.bsa.ok+'/'+K.bsa.of+' תקינים');
-  if(K.vl.length)L.push('ירידת מהירות בסט: '+K.vl.map(v=>v+'%').join(', '));
-  const bad=K.crit.filter(x=>x.n&&x.bad),ok=K.crit.filter(x=>x.n&&!x.bad),miss=K.crit.filter(x=>!x.n);
-  if(bad.length){L.push('','*לתיקון*');bad.forEach(x=>L.push('✗ '+x.name+' ('+x.bad+'/'+x.n+')'))}
-  if(ok.length){L.push('','*תקין*');ok.forEach(x=>L.push('✓ '+x.name))}
+  const reps=sumClips().flatMap(x=>x.res&&!x.res.err?x.res.reps:[]),PS=plainSum(reps),miss=K.crit.filter(x=>!x.n);
+  const L=['*'+EX[ex()]+': '+K.score+'/100*',verdict(K.score)+'. '+trustWord(K.lvl)+'.'];
+  if(ex()==='jump'&&reps.length){const b=reps.reduce((a,x)=>x.hFT>a.hFT?x:a);L.push('קפיצה הכי גבוהה: '+b.hFT.toFixed(0)+' ס"מ')}
+  if(PS.fix.length){L.push('','*לתקן*');PS.fix.forEach(o=>L.push('• '+pl(o.id)[0]+' ('+o.sure+'/'+o.n+')\n  '+pl(o.id)[1]))}
+  if(PS.some.length)L.push('','לפעמים: '+PS.some.map(o=>pl(o.id)[0]).join('; '));
+  if(PS.maybe.length)L.push('','לבדוק בעין: '+PS.maybe.map(o=>pl(o.id)[0]).join('; '));
+  if(PS.ok.length)L.push('','*תקין:* '+PS.ok.map(o=>K.crit.find(c=>c.id===o.id).name).join(', '));
   if(miss.length)L.push('','לא נבדק: '+miss.map(x=>x.name).join(', '));
-  L.push('');sumClips().forEach(c=>{const i=clips.indexOf(c);if(c.res&&!c.res.err)c.res.reps.forEach(r=>L.push((clips.length>1?'סרטון '+(i+1)+', ':'')+unit()+' '+r.n+' ('+PA.VIEW[r.view]+'): '+r.score+' ±'+Math.max(1,Math.round(r.sd))))});
+  L.push('','ציון לכל '+unit()+': '+reps.map(r=>r.score).join(', '));
   return L.join('\n');
 }
 $('wtxt').onclick=async()=>{

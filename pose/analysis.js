@@ -69,10 +69,16 @@ let OPT = {};
 const catOf = ex => CAT[ex].filter(c => !(ex === 'squat' && OPT.noBar && c.id === 'bar'));
 
 /* ---------- per-frame features ---------- */
+const SEG = [[11, 23], [23, 25], [25, 27], [11, 13], [13, 15]]; /* trunk, thigh, shin, upper arm, forearm (left; +1 = right) */
 function prep(frames, height) {
-  const D = [];
+  const D = [], V = frames.map((f, i) => f.lm ? i : -1).filter(i => i >= 0), VI = {}; V.forEach((i, k) => VI[i] = k);
+  /* 5-frame median per landmark: a joint that jumps for one or two frames is ignored */
+  const SM = V.map((i, k) => frames[i].lm.map((p, j) => {
+    const W = V.slice(Math.max(0, k - 2), k + 3).map(q => frames[q].lm[j]);
+    return { x: med(W.map(q => q.x)), y: med(W.map(q => q.y)), v: p.v };
+  }));
   frames.forEach((f, i) => {
-    if (!f.lm) return; const L = f.lm;
+    if (!f.lm) return; const L = SM[VI[i]];
     const sh = mid(L[11], L[12]), hp = mid(L[23], L[24]), an = mid(L[27], L[28]), kn = mid(L[25], L[26]), wr = mid(L[15], L[16]);
     const torso = Math.hypot(sh.x - hp.x, sh.y - hp.y) || 1;
     D.push({
@@ -84,6 +90,10 @@ function prep(frames, height) {
   });
   const rmax = (key, w) => { let a = 0; return D.map((d, k) => { while (D[a].t < d.t - w) a++; let m = 0; for (let j = a; j < D.length && D[j].t <= d.t + w; j++) m = Math.max(m, D[j][key]); return m || 1; }); };
   const saM = rmax('sa', 2), legM = rmax('leg', 2), tallM = rmax('tall', 2);
+  /* limb-length check: a bone that suddenly looks 15%+ longer or shorter than usual means a misplaced joint */
+  const lenOf = (L, a, b) => Math.hypot(L[a].x - L[b].x, L[a].y - L[b].y);
+  const medLen = [0, 1].map(o => SEG.map(([a, b]) => med(D.map(d => lenOf(d.L, a + o, b + o))) || 1));
+  D.forEach(d => { d.bone = [0, 1].map(o => Math.max(...SEG.map(([a, b], k) => abs(lenOf(d.L, a + o, b + o) / medLen[o][k] - 1)))); });
   D.forEach((d, k) => { d.cm = .78 * height / saM[k]; d.legM = legM[k]; d.tallM = tallM[k]; d.view = d.r < .3 ? 'side' : d.r > .5 ? 'front' : 'oblique'; d.vis = Math.max(d.visL, d.visR); });
   return D;
 }
@@ -125,7 +135,7 @@ function context(frames, D, R) {
   if (jit > .02) { mult += Math.min(1, jit * 10); why.push('הנקודות רועדות בין פריימים'); }
   if (det < .9) why.push('הגוף לא זוהה ב-' + r0(100 * (1 - det)) + '% מהפריימים');
   if (view === 'oblique') why.push('צילום באלכסון: נבדקו רק מדדים שלא תלויים בזווית');
-  return { view, o, dir, det, vis, mult, why };
+  return { view, o, dir, det, vis, mult, why, D };
 }
 
 /* criteria engine */
@@ -135,11 +145,20 @@ function judge(ex, ctx) {
     add(id, val, thr, kind, cap, sevScale, t, disp, em = 1) {
       const c = NAME[ex + id], e0 = c.views[ctx.view];
       if (e0 == null || val == null || isNaN(val)) return;
+      let flag = '';
+      if (ctx.D && t != null) {
+        const f = ctx.D.reduce((b, x) => abs(x.t - t) < abs(b.t - t) ? x : b, ctx.D[0]);
+        const J = ctx.view === 'side' ? [11, 23, 25, 27].map(j => j + ctx.o) : [11, 12, 23, 24, 25, 26, 27, 28];
+        const v = Math.min(...J.map(j => f.L[j].v)), bone = ctx.view === 'side' ? f.bone[ctx.o] : 0;
+        if (v < .8) em *= 1 + (.8 - v) * 2.5;
+        if (bone > .15) { em *= 1 + (bone - .1) * 6; flag = 'השלד לא יציב ברגע הזה'; }
+        else if (v < .6) flag = 'המודל לא בטוח במיקום המפרקים ברגע הזה';
+      }
       const err = Math.max(1e-6, e0 * ctx.mult * em);
       const z = (kind === 'gt' ? val - thr : thr - val) / err, bad = kind === 'gt' ? val > thr : val < thr;
       const p = e0 === 0 ? (bad ? 1 : 0) : Phi(z);
       const pen = cap * Math.min(1, Math.max(.25, abs(val - thr) / sevScale));
-      out.push({ id, name: c.name, src: c.src, disp, bad, pen: bad ? pen : 0, vr: (bad ? pen : cap * .25) ** 2 * p * (1 - p), cert: abs(2 * p - 1), t });
+      out.push({ id, name: c.name, src: c.src, disp, flag, bad, pen: bad ? pen : 0, vr: (bad ? pen : cap * .25) ** 2 * p * (1 - p), cert: abs(2 * p - 1), t });
     },
     done() { for (const c of catOf(ex)) if (!out.some(x => x.id === c.id)) skipped.push({ id: c.id, name: c.name, need: Object.keys(c.views).filter(v => v !== 'oblique').map(v => NEED[v]).join(' או ') }); return { crit: out, skipped }; }
   };
