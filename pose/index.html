@@ -172,7 +172,7 @@ details li{margin-bottom:6px}
 @media(max-width:600px){.ov{grid-template-columns:1fr}.ov .big{font-size:52px}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:2px 0;padding-inline-start:7em;text-align:start!important}.stack td:empty{display:none}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--mut)}}
 </style>
 <section class="band" id="res" hidden style="padding-top:0"><div class="wrap">
-  <h2>סיכום</h2>
+  <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px"><h2 style="margin:0;flex:1">סיכום</h2><div class="clips" id="scope" style="margin:0"></div></div>
   <div class="ov" id="ovw"></div>
   <table class="ctab stack" id="ctab"></table>
   <div class="chips" id="chips"></div>
@@ -414,17 +414,23 @@ function markBands(){
   $('bands').querySelectorAll('b').forEach((b,i)=>b.classList.toggle('cur',i===curRep));
   $('chips').querySelectorAll('button').forEach((b,i)=>b.classList.toggle('cur',i===curRep));
 }
+let scope='clip';
+const sumK=()=>clips.length>1&&scope==='all'?comb:PA.combine([C().res],ex());
+const sumClips=()=>clips.length>1&&scope==='all'?clips:[C()];
 function renderSummary(){
-  $('res').hidden=false;const c=C(),res=c.res,K=comb;
+  $('res').hidden=false;const c=C(),res=c.res,K=sumK();
+  const sc=$('scope');sc.hidden=clips.length<2;
+  sc.innerHTML='<button data-s="clip" class="'+(scope==='clip'?'cur':'')+'">סרטון '+(ci+1)+' בלבד</button><button data-s="all" class="'+(scope==='all'?'cur':'')+'">כל הסרטונים יחד</button>';
+  sc.querySelectorAll('button').forEach(b=>b.onclick=()=>{scope=b.dataset.s;renderSummary()});
   if(!K||!K.n){$('ovw').innerHTML='<p style="margin:0">'+(res&&res.err?esc(res.err):'לא זוהו '+unit()+'ות. בדקו שנבחר התרגיל הנכון ושכל הגוף בפריים.')+'</p>';$('ctab').innerHTML='';$('chips').innerHTML='';$('chart').innerHTML='';$('bands').innerHTML='';return}
   const miss=K.crit.filter(x=>!x.n);
   const lines=[];
-  lines.push(K.n+' '+(ex()==='jump'?'קפיצות':'חזרות')+' מ-'+clips.length+' סרטונים. נבדקו '+(K.crit.length-miss.length)+' מתוך '+K.crit.length+' קריטריונים.');
+  lines.push(K.n+' '+(ex()==='jump'?'קפיצות':'חזרות')+(sumClips().length>1?' מ-'+sumClips().length+' סרטונים':' בסרטון '+(ci+1))+'. נבדקו '+(K.crit.length-miss.length)+' מתוך '+K.crit.length+' קריטריונים.');
   if(miss.length)lines.push('חסר: '+miss.map(x=>esc(x.name)+' (צריך צילום '+x.need+')').join(', ')+'.');
   if(K.less)lines.push('LESS: '+K.less.errs+' שגיאות מתוך '+K.less.of+' פריטים שנבדקו.');
   if(K.bsa)lines.push('BSA: '+K.bsa.ok+' מתוך '+K.bsa.of+' קריטריונים תקינים ברוב החזרות.');
   if(K.vl.length)lines.push('ירידת מהירות בסט: '+K.vl.map(v=>v+'%').join(', ')+(ex()==='squat'?' (בסקוואט: כ-20% רחוק מכשל, 40–50% קרוב לכשל).':'.'));
-  if(ex()==='jump'){const hs=clips.flatMap(x=>x.res&&!x.res.err?x.res.reps:[]);if(hs.length){const b=hs.reduce((a,x)=>x.hFT>a.hFT?x:a);lines.push('קפיצה הכי גבוהה: '+b.hFT.toFixed(1)+' ± '+b.hErr.toFixed(1)+' ס"מ.')}}
+  if(ex()==='jump'){const hs=sumClips().flatMap(x=>x.res&&!x.res.err?x.res.reps:[]);if(hs.length){const b=hs.reduce((a,x)=>x.hFT>a.hFT?x:a);lines.push('קפיצה הכי גבוהה: '+b.hFT.toFixed(1)+' ± '+b.hErr.toFixed(1)+' ס"מ.')}}
   $('ovw').innerHTML='<div><div class="big" style="color:'+scColor(K.score)+'">'+K.score+'<small> ±'+Math.max(1,Math.round(K.sd))+'</small></div><span class="badge" style="color:'+lvColor(K.lvl)+'">ביטחון '+K.lvl+' · '+K.conf+'%</span></div><div class="cov">'+lines.map(l=>'<div>'+l+'</div>').join('')+'</div>';
   $('ctab').innerHTML='<thead><tr><th>קריטריון</th><th>מקור</th><th>נכשל</th><th>הורדה</th><th>ודאות</th></tr></thead><tbody>'+K.crit.map(x=>'<tr><td data-l="קריטריון"><b>'+esc(x.name)+'</b></td><td data-l="מקור">'+esc(x.src)+'</td>'+(x.n?'<td class="n" data-l="נכשל">'+x.bad+'/'+x.n+'</td><td class="n" data-l="הורדה"><bdi dir="ltr">'+(x.pen?'−'+x.pen.toFixed(1):'0')+'</bdi></td><td class="n" data-l="ודאות">'+Math.round(x.cert*100)+'%</td>':'<td class="n" data-l="נכשל">לא נבדק</td><td></td><td class="n" data-l="חסר">צריך צילום '+x.need+'</td>')+'</tr>').join('')+'</tbody>';
   const R=res&&!res.err?res.reps:[];
@@ -459,9 +465,9 @@ $('copy').onclick=()=>{
 
 /* ---------- WhatsApp export ---------- */
 function waText(){
-  const K=comb;if(!K||!K.n)return '';
+  const K=sumK();if(!K||!K.n)return '';
   const L=['*'+EX[ex()]+': ציון '+K.score+' ±'+Math.max(1,Math.round(K.sd))+'*','ביטחון '+K.lvl+' ('+K.conf+'%) · '+K.n+' '+(ex()==='jump'?'קפיצות':'חזרות')];
-  if(ex()==='jump'){const hs=clips.flatMap(x=>x.res&&!x.res.err?x.res.reps:[]);if(hs.length){const b=hs.reduce((a,x)=>x.hFT>a.hFT?x:a);L.push('קפיצה הכי גבוהה: '+b.hFT.toFixed(1)+' ± '+b.hErr.toFixed(1)+' ס"מ')}}
+  if(ex()==='jump'){const hs=sumClips().flatMap(x=>x.res&&!x.res.err?x.res.reps:[]);if(hs.length){const b=hs.reduce((a,x)=>x.hFT>a.hFT?x:a);L.push('קפיצה הכי גבוהה: '+b.hFT.toFixed(1)+' ± '+b.hErr.toFixed(1)+' ס"מ')}}
   if(K.less)L.push('LESS: '+K.less.errs+' שגיאות מתוך '+K.less.of);
   if(K.bsa)L.push('BSA: '+K.bsa.ok+'/'+K.bsa.of+' תקינים');
   if(K.vl.length)L.push('ירידת מהירות בסט: '+K.vl.map(v=>v+'%').join(', '));
@@ -469,7 +475,7 @@ function waText(){
   if(bad.length){L.push('','*לתיקון*');bad.forEach(x=>L.push('✗ '+x.name+' ('+x.bad+'/'+x.n+')'))}
   if(ok.length){L.push('','*תקין*');ok.forEach(x=>L.push('✓ '+x.name))}
   if(miss.length)L.push('','לא נבדק: '+miss.map(x=>x.name).join(', '));
-  L.push('');clips.forEach((c,i)=>{if(c.res&&!c.res.err)c.res.reps.forEach(r=>L.push((clips.length>1?'סרטון '+(i+1)+', ':'')+unit()+' '+r.n+' ('+PA.VIEW[r.view]+'): '+r.score+' ±'+Math.max(1,Math.round(r.sd))))});
+  L.push('');sumClips().forEach(c=>{const i=clips.indexOf(c);if(c.res&&!c.res.err)c.res.reps.forEach(r=>L.push((clips.length>1?'סרטון '+(i+1)+', ':'')+unit()+' '+r.n+' ('+PA.VIEW[r.view]+'): '+r.score+' ±'+Math.max(1,Math.round(r.sd))))});
   return L.join('\n');
 }
 $('wtxt').onclick=async()=>{
