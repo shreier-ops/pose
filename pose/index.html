@@ -107,6 +107,12 @@ label.btn:focus-within,label.sec:focus-within{outline:3px solid var(--sky)}
       <span class="grow"></span>
       <button id="copy" class="sec">העתק דוח</button>
     </div>
+    <div class="ctl" id="share" hidden>
+      <button id="wtxt" style="background:#1fa855;color:#fff">שלח דוח בוואטסאפ</button>
+      <button id="wvid" class="sec">הכן סרטון עם הניתוח</button>
+      <button id="wsend" style="background:#1fa855;color:#fff" hidden>שלח סרטון</button>
+      <span id="wmsg" class="mut"></span>
+    </div>
     <div class="ctl" id="lctl" hidden>
       <button id="stop" style="background:var(--hot);color:#fff">עצור וסכם</button>
       <button id="flip" class="sec">החלף מצלמה</button>
@@ -224,7 +230,7 @@ function sizeTo(W,H){
 }
 const seekTo=t=>new Promise(r=>{let done=false;const f=()=>{if(!done){done=true;r()}};vid.addEventListener('seeked',f,{once:true});setTimeout(f,2000);vid.currentTime=t});
 function prog(p,txt){$('pbar').hidden=false;$('pi').style.width=(100*p)+'%';$('ptx').textContent=txt}
-function uiBusy(){$('empty').hidden=true;$('stage').hidden=false;['tl','ctl','pn','lctl','leg'].forEach(id=>$(id).hidden=true)}
+function uiBusy(){$('empty').hidden=true;$('stage').hidden=false;['tl','ctl','pn','lctl','leg','share'].forEach(id=>$(id).hidden=true)}
 function fail(m){$('pbar').hidden=true;busy=false;if(!clips.length){$('stage').hidden=true;$('empty').hidden=false;$('empty').textContent=m}else{alertLine(m);show(ci)}}
 function alertLine(m){$('ptx').textContent=m;$('pbar').hidden=false;$('pi').style.width='0'}
 
@@ -317,7 +323,7 @@ function show(i){
   vid.pause();vid.srcObject=null;
   if(c.url){if(vid.src!==c.url)vid.src=c.url}else vid.removeAttribute('src');
   sizeTo(c.W||640,c.H||360);
-  $('scrub').max=c.dur||1;['tl','ctl','pn','leg','stage'].forEach(id=>$(id).hidden=false);$('empty').hidden=true;
+  $('scrub').max=c.dur||1;['tl','ctl','pn','leg','stage','share'].forEach(id=>$(id).hidden=false);$('wvid').hidden=!C().url;$('wsend').hidden=true;$('wmsg').textContent='';$('empty').hidden=true;
   $('fpsinfo').textContent=c.fps?'נותח ב-'+c.fps+' פריימים לשנייה.':'';
   renderClips();renderSummary();goto(0);
 }
@@ -375,30 +381,32 @@ function panel(t,isLive){
 
 /* ---------- overlay ---------- */
 const vc=v=>v>.8?'#4fb3e8':v>.5?'#ffd24d':'#ff4d4d';
-function drawFrame(f,c,tt){
-  ctx.clearRect(0,0,ov.width,ov.height);
+function drawFrame(f,c,tt,g,exp){
+  g=g||ctx;const CW=exp?off.width:g.canvas.width,CH=exp?off.height:g.canvas.height;
+  if(!exp)g.clearRect(0,0,CW,CH);
   if(!f||!f.lm)return;const L=f.lm,res=c&&c.res;
   let sv=-1;
   if(res&&!res.err&&res.D.length){const d0=res.D.reduce((b,x)=>Math.abs(x.t-f.t)<Math.abs(b.t-f.t)?x:b,res.D[0]);if(d0.view==='side')sv=d0.visL>=d0.visR?0:1}
-  ctx.lineCap='round';
+  g.lineCap='round';
   for(const [a,b] of CONN){
     const on=sv>=0&&a%2===(sv?0:1)&&b%2===a%2;
-    ctx.strokeStyle=on?'rgba(79,179,232,.95)':'rgba(255,255,255,.6)';ctx.lineWidth=on?4:2;
-    ctx.beginPath();ctx.moveTo(L[a].x,L[a].y);ctx.lineTo(L[b].x,L[b].y);ctx.stroke();
+    g.strokeStyle=on?'rgba(79,179,232,.95)':'rgba(255,255,255,.6)';g.lineWidth=on?4:2;
+    g.beginPath();g.moveTo(L[a].x,L[a].y);g.lineTo(L[b].x,L[b].y);g.stroke();
   }
-  for(let j=11;j<33;j++){ctx.fillStyle=vc(L[j].v);ctx.beginPath();ctx.arc(L[j].x,L[j].y,j>=23&&j<=28?5:3.5,0,7);ctx.fill()}
+  for(let j=11;j<33;j++){g.fillStyle=vc(L[j].v);g.beginPath();g.arc(L[j].x,L[j].y,j>=23&&j<=28?5:3.5,0,7);g.fill()}
   if(!res||res.err)return;
-  const t=tt==null?f.t:tt,sc=ov.width/(ov.clientWidth||ov.width),fs=Math.round(15*sc);
-  ctx.font='700 '+fs+'px Heebo,sans-serif';ctx.textAlign='left';
-  const label=(txt,p)=>{const w=ctx.measureText(txt).width;ctx.fillStyle='rgba(11,23,38,.75)';ctx.fillRect(p.x+8,p.y-fs-4,w+8,fs+6);ctx.fillStyle='#fff';ctx.fillText(txt,p.x+12,p.y-4)};
+  const t=tt==null?f.t:tt,sc=(exp?CH/340:CW/(ov.clientWidth||CW)),fs=Math.round(15*sc);
+  g.font='700 '+fs+'px Heebo,sans-serif';g.textAlign='left';
+  const label=(txt,p)=>{const w=g.measureText(txt).width;g.fillStyle='rgba(11,23,38,.75)';g.fillRect(p.x+8,p.y-fs-4,w+8,fs+6);g.fillStyle='#fff';g.fillText(txt,p.x+12,p.y-4)};
   const d=res.D.reduce((b,x)=>Math.abs(x.t-t)<Math.abs(b.t-t)?x:b,res.D[0]);
-  if(res.ex==='jump'){ctx.setLineDash([8,6]);ctx.strokeStyle='rgba(255,255,255,.7)';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,res.ground);ctx.lineTo(ov.width,res.ground);ctx.stroke();ctx.setLineDash([])}
+  if(res.ex==='jump'){g.setLineDash([8,6]);g.strokeStyle='rgba(255,255,255,.7)';g.lineWidth=2;g.beginPath();g.moveTo(0,res.ground);g.lineTo(CW,res.ground);g.stroke();g.setLineDash([])}
   const ro=PA.readout(res,d),o=d.visL>=d.visR?0:1;
   if(d.view==='side')label(ro[0][1],L[(res.ex==='ohp'?13:res.ex==='dl'?23:25)+o]);
   else if(res.ex==='jump'){label(ro[0][1],L[25]);label(ro[1][1],L[26])}
   const k=repAt(res,t);
-  if(k>=0){const r=res.reps[k],txt=unit()+' '+r.n+' · \u200E'+r.score+' ±'+Math.max(1,Math.round(r.sd))+'\u200E',F=Math.round(fs*1.25);ctx.font='800 '+F+'px Heebo,sans-serif';ctx.textAlign='right';
-    const w=ctx.measureText(txt).width+F;ctx.fillStyle='rgba(11,23,38,.8)';ctx.fillRect(ov.width-w-8,8,w,F*1.5);ctx.fillStyle=r.score>=85?'#4fd18f':r.score>=70?'#fff':'#ff9a4d';ctx.fillText(txt,ov.width-8-F/2,8+F*1.1)}
+  if(k>=0){const r=res.reps[k],txt=unit()+' '+r.n+' · \u200E'+r.score+' ±'+Math.max(1,Math.round(r.sd))+'\u200E',F=Math.round(fs*1.25);g.font='800 '+F+'px Heebo,sans-serif';g.textAlign='right';
+    const w=g.measureText(txt).width+F;g.fillStyle='rgba(11,23,38,.8)';g.fillRect(CW-w-8,8,w,F*1.5);g.fillStyle=r.score>=85?'#4fd18f':r.score>=70?'#fff':'#ff9a4d';g.fillText(txt,CW-8-F/2,8+F*1.1);
+    if(exp){const bad=r.crit.filter(x=>x.bad&&x.cert>=.5).slice(0,3),lh=Math.round(fs*1.35);g.font='600 '+fs+'px Heebo,sans-serif';g.textAlign='right';if(!bad.length){g.fillStyle='#4fd18f';g.fillText('✓ בלי שגיאות ודאיות',CW-10,CH+lh)}bad.forEach((x,i)=>{g.fillStyle='#ff9a4d';g.fillText('✗ '+x.name,CW-10,CH+lh*(i+1))})}}
 }
 
 /* ---------- report ---------- */
@@ -447,6 +455,64 @@ $('copy').onclick=()=>{
   clips.forEach((c,i)=>{if(!c.res||c.res.err)return;c.res.reps.forEach(r=>{L.push('\nסרטון '+(i+1)+', '+unit()+' '+r.n+' ('+PA.VIEW[r.view]+'): '+r.score+' ±'+Math.max(1,Math.round(r.sd))+', ביטחון '+r.conf+'%');r.crit.forEach(x=>L.push('  '+(x.cert<.5?'? ':x.bad?'✗ ':'✓ ')+x.name+': '+x.disp));r.kv.forEach(([a,b])=>L.push('  '+a+': '+b))})});
   navigator.clipboard.writeText(L.join('\n')).then(()=>{$('copy').textContent='הועתק'},()=>{$('copy').textContent='ההעתקה נחסמה'});
   setTimeout(()=>{$('copy').textContent='העתק דוח'},2000);
+};
+
+/* ---------- WhatsApp export ---------- */
+function waText(){
+  const K=comb;if(!K||!K.n)return '';
+  const L=['*'+EX[ex()]+': ציון '+K.score+' ±'+Math.max(1,Math.round(K.sd))+'*','ביטחון '+K.lvl+' ('+K.conf+'%) · '+K.n+' '+(ex()==='jump'?'קפיצות':'חזרות')];
+  if(ex()==='jump'){const hs=clips.flatMap(x=>x.res&&!x.res.err?x.res.reps:[]);if(hs.length){const b=hs.reduce((a,x)=>x.hFT>a.hFT?x:a);L.push('קפיצה הכי גבוהה: '+b.hFT.toFixed(1)+' ± '+b.hErr.toFixed(1)+' ס"מ')}}
+  if(K.less)L.push('LESS: '+K.less.errs+' שגיאות מתוך '+K.less.of);
+  if(K.bsa)L.push('BSA: '+K.bsa.ok+'/'+K.bsa.of+' תקינים');
+  if(K.vl.length)L.push('ירידת מהירות בסט: '+K.vl.map(v=>v+'%').join(', '));
+  const bad=K.crit.filter(x=>x.n&&x.bad),ok=K.crit.filter(x=>x.n&&!x.bad),miss=K.crit.filter(x=>!x.n);
+  if(bad.length){L.push('','*לתיקון*');bad.forEach(x=>L.push('✗ '+x.name+' ('+x.bad+'/'+x.n+')'))}
+  if(ok.length){L.push('','*תקין*');ok.forEach(x=>L.push('✓ '+x.name))}
+  if(miss.length)L.push('','לא נבדק: '+miss.map(x=>x.name).join(', '));
+  L.push('');clips.forEach((c,i)=>{if(c.res&&!c.res.err)c.res.reps.forEach(r=>L.push((clips.length>1?'סרטון '+(i+1)+', ':'')+unit()+' '+r.n+' ('+PA.VIEW[r.view]+'): '+r.score+' ±'+Math.max(1,Math.round(r.sd))))});
+  return L.join('\n');
+}
+$('wtxt').onclick=async()=>{
+  const t=waText();if(!t)return;
+  if(navigator.share){try{await navigator.share({text:t});return}catch(e){if(e.name==='AbortError')return}}
+  location.href='https://wa.me/?text='+encodeURIComponent(t);
+};
+let vfile=null;
+const pickMime=()=>['video/mp4;codecs=avc1.42E01E','video/mp4','video/webm;codecs=vp9','video/webm'].find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported(m))||'';
+$('wvid').onclick=async()=>{
+  const c=C();if(!c||!c.url||busy||!window.MediaRecorder)return;
+  busy=true;$('wvid').disabled=true;$('wsend').hidden=true;vfile=null;
+  const W=c.W||off.width,H=c.H||off.height,k=Math.min(1,1280/Math.max(W,H));
+  const ec=document.createElement('canvas'),vh=2*Math.round(H*k/2);ec.width=2*Math.round(W*k/2);ec.height=2*Math.round(vh*1.28/2);
+  const g=ec.getContext('2d'),sx=ec.width/off.width,sy=vh/off.height;
+  const mime=pickMime(),stream=ec.captureStream(30),chunks2=[];
+  const mr=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:5e6}:{videoBitsPerSecond:5e6});
+  mr.ondataavailable=e=>{if(e.data.size)chunks2.push(e.data)};
+  const paint=()=>{g.setTransform(1,0,0,1,0,0);g.fillStyle='#0b1726';g.fillRect(0,vh,ec.width,ec.height-vh);g.drawImage(vid,0,0,ec.width,vh);g.setTransform(sx,0,0,sy,0,0);
+    const t=vid.currentTime;drawFrame(c.frames[nearest(t)],c,t,g,true);g.setTransform(1,0,0,1,0,0);
+    $('wmsg').textContent='מקליט '+Math.round(100*t/(c.dur||1))+'%';};
+  vid.pause();vid.playbackRate=1;await seekTo(0);paint();
+  mr.start(200);
+  await new Promise(done=>{
+    const loop=()=>{if(vid.ended||vid.currentTime>=c.dur-.02){done();return}paint();requestAnimationFrame(loop)};
+    vid.onended=done;vid.play().then(loop).catch(done);
+  });
+  vid.onended=null;vid.pause();
+  await new Promise(r=>{mr.onstop=r;mr.stop()});
+  const type=(mr.mimeType||mime||'video/webm').split(';')[0],ext=type.includes('mp4')?'mp4':'webm';
+  vfile=new File([new Blob(chunks2,{type})],'nituach-'+ex()+'.'+ext,{type});
+  busy=false;$('wvid').disabled=false;
+  $('wmsg').textContent='הסרטון מוכן ('+(vfile.size/1e6).toFixed(1)+' MB'+(ext==='webm'?', פורמט webm: ייתכן שוואטסאפ לא יציג אותו':'')+')';
+  $('wsend').hidden=false;goto(0);
+};
+$('wsend').onclick=async()=>{
+  if(!vfile)return;const t=waText();
+  try{navigator.clipboard&&await navigator.clipboard.writeText(t)}catch(e){}
+  if(navigator.canShare&&navigator.canShare({files:[vfile]})){
+    try{await navigator.share({files:[vfile],text:t});$('wmsg').textContent='הדוח הועתק גם ללוח, אם וואטסאפ לא צירף אותו הדביקו בכיתוב.';return}catch(e){if(e.name==='AbortError')return}
+  }
+  const a=document.createElement('a');a.href=URL.createObjectURL(vfile);a.download=vfile.name;document.body.appendChild(a);a.click();a.remove();
+  $('wmsg').textContent='הדפדפן לא תומך בשיתוף קבצים: הסרטון ירד לטלפון, והדוח הועתק ללוח.';
 };
 ['cam','pick'].forEach(id=>$(id).addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';loadFile(f,false)}));
 const redo=()=>{$('hint').textContent=HINT[ex()];if(clips.length&&!busy&&!live){reanalyse();show(ci)}};
