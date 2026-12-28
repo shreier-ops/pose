@@ -26,7 +26,7 @@ const CAT = {
   squat: [
     { id: 'depth', name: 'עומק: ירך לפחות מקבילה', src: 'BSA', views: { side: 3, front: 4, oblique: 4 } },
     { id: 'trunk', name: 'גו מקביל לשוק', src: 'BSA', views: { side: 8 } },
-    { id: 'heel', name: 'עקבים על הקרקע', src: 'BSA', views: { side: 1.5 } },
+    { id: 'heel', name: 'עקבים על הקרקע', src: 'BSA', views: { side: 2.5 } },
     { id: 'kasr', name: 'ברכיים בקו עם כפות הרגליים', src: 'BSA · KASR', views: { front: .1 } },
     { id: 'hips', name: 'אגן ישר, בלי הסטה לצד', src: 'BSA', views: { front: 2.5 } },
     { id: 'tempo', name: 'ירידה איטית פי 2 מהעלייה', src: 'BSA', views: { side: .3, front: .3, oblique: .3 } },
@@ -132,10 +132,10 @@ function context(frames, D, R) {
 function judge(ex, ctx) {
   const out = [], skipped = [];
   return {
-    add(id, val, thr, kind, cap, sevScale, t, disp) {
+    add(id, val, thr, kind, cap, sevScale, t, disp, em = 1) {
       const c = NAME[ex + id], e0 = c.views[ctx.view];
       if (e0 == null || val == null || isNaN(val)) return;
-      const err = Math.max(1e-6, e0 * ctx.mult);
+      const err = Math.max(1e-6, e0 * ctx.mult * em);
       const z = (kind === 'gt' ? val - thr : thr - val) / err, bad = kind === 'gt' ? val > thr : val < thr;
       const p = e0 === 0 ? (bad ? 1 : 0) : Phi(z);
       const pen = cap * Math.min(1, Math.max(.25, abs(val - thr) / sevScale));
@@ -198,8 +198,15 @@ function liftRep(frames, D, ex, { s, pk, e }, n, fps) {
     const depth = (B.hp.y - B.kn.y) * cm;
     J.add('depth', depth, 0, 'lt', 25, 15, B.t, 'אגן ' + r0(abs(depth)) + ' ס"מ ' + (depth >= 0 ? 'מתחת' : 'מעל') + ' לברך');
     const sb = S(B); J.add('trunk', sb.lean - sb.shin, 15, 'gt', 15, 20, B.t, 'הגו נוטה ' + r0(sb.lean - sb.shin) + '° יותר מהשוק');
-    const base = med(R.slice(0, 3).map(d => S(d).heelToe)), HR = amax(R, d => S(d).heelToe);
-    J.add('heel', (S(HR).heelToe - base) * cm, 2, 'gt', 15, 5, HR.t, 'עליית עקב ' + r0((S(HR).heelToe - base) * cm) + ' ס"מ');
+    /* heel lift = heel AND ankle rise, measured against the toe (cancels camera shake);
+       a heel point that drifts alone (occluded by the calf in deep flexion) no longer counts */
+    const P0 = R.slice(0, 3).map(d => S(d).p), y0 = k => med(P0.map(p => p[k].y));
+    const he0 = y0('he'), an0 = y0('an'), ft0 = y0('ft');
+    const rs = R.map(d => { const p = S(d).p; return (Math.min(he0 - p.he.y, an0 - p.an.y) - (ft0 - p.ft.y)) * cm; });
+    const rm = rs.map((_, i) => med(rs.slice(Math.max(0, i - 2), i + 3)));
+    let hk = 0; rm.forEach((v, i) => { if (v > rm[hk]) hk = i; });
+    const heV = S(R[hk]).p.he.v, rise = Math.max(0, rm[hk]);
+    J.add('heel', rise, 2, 'gt', 15, 5, R[hk].t, 'עליית עקב ' + r0(rise) + ' ס"מ' + (heV < .6 ? ' (נקודת העקב מוסתרת)' : ''), heV < .6 ? 2 : 1);
     const K = amin(R, d => F(d).kasr); J.add('kasr', F(K).kasr, .9, 'lt', 20, .3, K.t, 'יחס ברכיים/קרסוליים ' + F(K).kasr.toFixed(2));
     const s0 = F(R[0]).shift, SH = amax(R, d => abs(F(d).shift - s0)); J.add('hips', abs(F(SH).shift - s0) * cm, 5, 'gt', 10, 10, SH.t, 'הסטת אגן ' + r0(abs(F(SH).shift - s0) * cm) + ' ס"מ');
     J.add('tempo', tEcc / (tCon || 1), 2, 'lt', 5, 1, B.t, 'יחס ירידה/עלייה ' + (tEcc / (tCon || 1)).toFixed(1));
