@@ -64,6 +64,9 @@ const CAT = {
   ]
 };
 const NAME = {}; for (const ex in CAT) for (const c of CAT[ex]) NAME[ex + c.id] = c;
+let OPT = {};
+/* bodyweight squat: no bar, so the bar-over-midfoot check does not apply */
+const catOf = ex => CAT[ex].filter(c => !(ex === 'squat' && OPT.noBar && c.id === 'bar'));
 
 /* ---------- per-frame features ---------- */
 function prep(frames, height) {
@@ -138,7 +141,7 @@ function judge(ex, ctx) {
       const pen = cap * Math.min(1, Math.max(.25, abs(val - thr) / sevScale));
       out.push({ id, name: c.name, src: c.src, disp, bad, pen: bad ? pen : 0, vr: (bad ? pen : cap * .25) ** 2 * p * (1 - p), cert: abs(2 * p - 1), t });
     },
-    done() { for (const c of CAT[ex]) if (!out.some(x => x.id === c.id)) skipped.push({ id: c.id, name: c.name, need: Object.keys(c.views).filter(v => v !== 'oblique').map(v => NEED[v]).join(' או ') }); return { crit: out, skipped }; }
+    done() { for (const c of catOf(ex)) if (!out.some(x => x.id === c.id)) skipped.push({ id: c.id, name: c.name, need: Object.keys(c.views).filter(v => v !== 'oblique').map(v => NEED[v]).join(' או ') }); return { crit: out, skipped }; }
   };
 }
 function finish(n, R, ctx, J, kv, extra) {
@@ -150,7 +153,8 @@ function finish(n, R, ctx, J, kv, extra) {
 }
 const lvl = c => c >= 70 ? 'גבוה' : c >= 40 ? 'בינוני' : 'נמוך';
 
-function analyse(frames, ex, height) {
+function analyse(frames, ex, height, opt) {
+  OPT = opt || {};
   const D = prep(frames, height);
   if (D.length < 15) return { err: 'לא זוהה גוף ברוב הסרטון. ודאו שכל הגוף בפריים.' };
   const fps = frames.length > 1 ? (frames.length - 1) / ((frames[frames.length - 1].t - frames[0].t) || 1) : 30;
@@ -199,7 +203,7 @@ function liftRep(frames, D, ex, { s, pk, e }, n, fps) {
     const K = amin(R, d => F(d).kasr); J.add('kasr', F(K).kasr, .9, 'lt', 20, .3, K.t, 'יחס ברכיים/קרסוליים ' + F(K).kasr.toFixed(2));
     const s0 = F(R[0]).shift, SH = amax(R, d => abs(F(d).shift - s0)); J.add('hips', abs(F(SH).shift - s0) * cm, 5, 'gt', 10, 10, SH.t, 'הסטת אגן ' + r0(abs(F(SH).shift - s0) * cm) + ' ס"מ');
     J.add('tempo', tEcc / (tCon || 1), 2, 'lt', 5, 1, B.t, 'יחס ירידה/עלייה ' + (tEcc / (tCon || 1)).toFixed(1));
-    const BO = amax(R, d => abs((S(d).p.sh.x - S(d).mf) * cm)); J.add('bar', abs((S(BO).p.sh.x - S(BO).mf) * cm), 8, 'gt', 8, 10, BO.t, 'מוט ' + r0(abs((S(BO).p.sh.x - S(BO).mf) * cm)) + ' ס"מ מאמצע כף הרגל');
+    if (!OPT.noBar) { const BO = amax(R, d => abs((S(d).p.sh.x - S(d).mf) * cm)); J.add('bar', abs((S(BO).p.sh.x - S(BO).mf) * cm), 8, 'gt', 8, 10, BO.t, 'מוט ' + r0(abs((S(BO).p.sh.x - S(BO).mf) * cm)) + ' ס"מ מאמצע כף הרגל'); }
   } else if (ex === 'ohp') {
     const top = B;
     if (ctx.view === 'front') { const L = amax(R, d => Math.min(F(d).elbL, F(d).elbR)), v = Math.min(F(L).elbL, F(L).elbR); J.add('lock', v, 170, 'lt', 15, 20, L.t, 'מרפק ' + r0(v) + '° בנעילה'); }
@@ -272,11 +276,12 @@ function jump(frames, D, fps) {
 }
 
 /* ---------- merge clips (several angles / sets) into one report ---------- */
-function combine(results, ex) {
+function combine(results, ex, opt) {
+  OPT = opt || {};
   const reps = results.filter(r => r && !r.err).flatMap(r => r.reps);
   const byId = {};
   reps.forEach(rp => rp.crit.forEach(c => (byId[c.id] = byId[c.id] || []).push(c)));
-  const crit = CAT[ex].map(c => {
+  const crit = catOf(ex).map(c => {
     const L = byId[c.id] || [];
     return { id: c.id, name: c.name, src: c.src, n: L.length, bad: L.filter(x => x.bad).length, pen: L.length ? mean(L.map(x => x.pen)) : 0, vr: L.length ? L.reduce((s, x) => s + x.vr, 0) / L.length ** 2 : 0, cert: L.length ? mean(L.map(x => x.cert)) : 0, need: Object.keys(c.views).filter(v => v !== 'oblique').map(v => NEED[v]).join(' או ') };
   });

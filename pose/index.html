@@ -33,7 +33,7 @@ button.sec,label.sec{background:transparent;color:var(--ink);border:1.5px solid 
 
 <style>
 .top{background:var(--sky);color:#0b1726}
-.set{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
+.set{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:12px}
 .set label{display:grid;gap:2px;font-size:14px;font-weight:500}
 .set select,.set input{width:100%;border:0;padding:0 10px;background:#fff;color:#10223a}
 .go{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
@@ -54,6 +54,7 @@ label.btn:focus-within,label.sec:focus-within{outline:3px solid var(--sky)}
       <option value="jump">קפיצה אנכית</option>
     </select></label>
     <label>גובה (ס"מ)<input id="ht" type="number" inputmode="numeric" min="120" max="220" value="175"></label>
+    <label id="loadw">עומס<select id="load"><option value="none">בלי מוט (משקל גוף)</option><option value="bar">מוט על הגב</option></select></label>
     <label>מודל<select id="mdl"><option value="0">מהיר</option><option value="1">מדויק</option></select></label>
   </div>
   <div class="go">
@@ -211,9 +212,9 @@ let pose=null,clips=[],ci=-1,comb=null,busy=false,live=false,stream=null,rec=nul
 const C=()=>clips[ci];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const fmt=t=>t.toFixed(2)+' ש\'';
-const ex=()=>$('ex').value,ht=()=>+$('ht').value||175;
+const ex=()=>$('ex').value,ht=()=>+$('ht').value||175,opt=()=>({noBar:$('load').value==='none'});
 const unit=()=>ex()==='jump'?'קפיצה':'חזרה';
-$('hint').textContent=HINT[ex()];
+$('hint').textContent=HINT[ex()];$('loadw').hidden=ex()!=='squat';
 
 async function getPose(){
   if(!pose){pose=new Pose({locateFile:f=>'mp/'+f});pose.onResults(r=>{pose._r=r})}
@@ -292,7 +293,7 @@ async function startLive(append){
     const t=(performance.now()-t0)/1000;await detect(clip.frames,t);
     if(!live)return;
     if(++cnt%15===0){$('lfps').textContent='מצלמה '+(camFps||'?')+' · ניתוח חי '+Math.round(15000/(performance.now()-tf))+' פריימים לשנייה';tf=performance.now()}
-    if(clip.frames.length-last>=10){last=clip.frames.length;clip.res=PA.analyse(clip.frames,ex(),ht())}
+    if(clip.frames.length-last>=10){last=clip.frames.length;clip.res=PA.analyse(clip.frames,ex(),ht(),opt())}
     drawFrame(clip.frames[clip.frames.length-1],clip,t);panel(t,true);
     requestAnimationFrame(step);
   };
@@ -318,7 +319,7 @@ $('live').onclick=()=>startLive(false);$('stop').onclick=stopLive;
 $('flip').onclick=async()=>{facing=facing==='environment'?'user':'environment';if(live){live=false;try{rec&&rec.stop()}catch(e){}stream.getTracks().forEach(t=>t.stop());clips.splice(ci,1);ci=clips.length-1;busy=false;await new Promise(r=>setTimeout(r,200));startLive(true)}};
 
 /* ---------- analysis over all clips ---------- */
-function reanalyse(){clips.forEach(c=>c.res=PA.analyse(c.frames,ex(),ht()));comb=PA.combine(clips.map(c=>c.res),ex())}
+function reanalyse(){clips.forEach(c=>c.res=PA.analyse(c.frames,ex(),ht(),opt()));comb=PA.combine(clips.map(c=>c.res),ex(),opt())}
 function show(i){
   ci=i;const c=C();if(!c)return;curRep=-9;selCrit=null;
   vid.pause();vid.srcObject=null;
@@ -489,7 +490,7 @@ function markBands(){
   $('chips').querySelectorAll('button').forEach((b,i)=>b.classList.toggle('cur',i===curRep));
 }
 let scope='clip';
-const sumK=()=>clips.length>1&&scope==='all'?comb:PA.combine([C().res],ex());
+const sumK=()=>clips.length>1&&scope==='all'?comb:PA.combine([C().res],ex(),opt());
 const sumClips=()=>clips.length>1&&scope==='all'?clips:[C()];
 function renderSummary(){
   $('res').hidden=false;const c=C(),res=c.res,K=sumK();
@@ -595,8 +596,8 @@ $('wsend').onclick=async()=>{
   $('wmsg').textContent='הדפדפן לא תומך בשיתוף קבצים: הסרטון ירד לטלפון, והדוח הועתק ללוח.';
 };
 ['cam','pick'].forEach(id=>$(id).addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';loadFile(f,false)}));
-const redo=()=>{$('hint').textContent=HINT[ex()];if(clips.length&&!busy&&!live){reanalyse();show(ci)}};
-$('ex').onchange=redo;$('ht').onchange=redo;
+const redo=()=>{$('hint').textContent=HINT[ex()];$('loadw').hidden=ex()!=='squat';if(clips.length&&!busy&&!live){reanalyse();show(ci)}};
+$('ex').onchange=redo;$('ht').onchange=redo;$('load').onchange=redo;
 }
 </script>
 </body>
