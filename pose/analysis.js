@@ -146,7 +146,7 @@ function finish(n, R, ctx, J, kv, extra) {
   const pen = crit.reduce((s, c) => s + c.pen, 0), sd = Math.sqrt(crit.reduce((s, c) => s + c.vr, 0));
   const conf = crit.length ? 100 * mean(crit.map(c => c.cert)) * ctx.det : 0;
   crit.sort((a, b) => b.bad - a.bad || b.pen - a.pen);
-  return Object.assign({ n, ts: R[0].t, te: R[R.length - 1].t, view: ctx.view, score: Math.max(0, r0(100 - pen)), sd, conf: r0(conf), lvl: lvl(conf), why: ctx.why, crit, skipped, kv }, extra);
+  return Object.assign({ n, ts: R[0].t, te: R[R.length - 1].t, view: ctx.view, o: ctx.o, dir: ctx.dir, score: Math.max(0, r0(100 - pen)), sd, conf: r0(conf), lvl: lvl(conf), why: ctx.why, crit, skipped, kv }, extra);
 }
 const lvl = c => c >= 70 ? 'גבוה' : c >= 40 ? 'בינוני' : 'נמוך';
 

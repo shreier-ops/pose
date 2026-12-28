@@ -118,7 +118,7 @@ label.btn:focus-within,label.sec:focus-within{outline:3px solid var(--sky)}
       <button id="flip" class="sec">החלף מצלמה</button>
       <span id="lfps" class="mut"></span>
     </div>
-    <div class="leg" id="leg" hidden>ביטחון המודל בכל מפרק:<i style="background:#4fb3e8"></i>גבוה<i style="background:#ffd24d"></i>בינוני<i style="background:#ff4d4d"></i>נמוך. <span id="fpsinfo"></span></div>
+    <div class="leg" id="leg" hidden>ביטחון המודל בכל מפרק:<i style="background:#4fb3e8"></i>גבוה<i style="background:#ffd24d"></i>בינוני<i style="background:#ff4d4d"></i>נמוך. כתום = מקטע שהוריד נקודות, ירוק מקווקו = איך הוא היה נראה בסף התקין. <span id="fpsinfo"></span></div>
   </div>
 
 <style>
@@ -143,6 +143,7 @@ label.btn:focus-within,label.sec:focus-within{outline:3px solid var(--sky)}
 .nl .tm{grid-row:1;grid-column:3;font-size:12px;color:var(--mut);white-space:nowrap;font-variant-numeric:tabular-nums}
 .tag{font-size:11px;border:1px solid var(--line);border-radius:6px;padding:0 5px;margin-inline-start:4px;color:var(--mut);white-space:nowrap}
 .skip{font-size:13px;color:var(--mut);margin:0}
+.wf{display:flex;height:22px;border-radius:6px;overflow:hidden;background:var(--line)}.wf i{display:block;height:100%;cursor:pointer;border-inline-start:1px solid var(--card)}.wfl{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;margin-top:6px}.wfl span{cursor:pointer;display:inline-flex;align-items:center;gap:5px;min-height:28px}.wfl b{width:10px;height:10px;border-radius:2px;display:inline-block}
 .kv{margin:0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;font-size:14px}
 .kv dt{color:var(--mut)}.kv dd{margin:0;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:500}
 </style>
@@ -319,7 +320,7 @@ $('flip').onclick=async()=>{facing=facing==='environment'?'user':'environment';i
 /* ---------- analysis over all clips ---------- */
 function reanalyse(){clips.forEach(c=>c.res=PA.analyse(c.frames,ex(),ht()));comb=PA.combine(clips.map(c=>c.res),ex())}
 function show(i){
-  ci=i;const c=C();if(!c)return;curRep=-9;
+  ci=i;const c=C();if(!c)return;curRep=-9;selCrit=null;
   vid.pause();vid.srcObject=null;
   if(c.url){if(vid.src!==c.url)vid.src=c.url}else vid.removeAttribute('src');
   sizeTo(c.W||640,c.H||360);
@@ -356,7 +357,16 @@ const scColor=s=>s>=85?'var(--ok)':s>=70?'var(--ink)':'var(--hot)';
 function repAt(res,t){return !res||res.err?-1:res.reps.findIndex(r=>t>=r.ts&&t<=r.te)}
 function critRow(c,low){
   const q=c.cert<.5,ic=q?'<span class="ic q">?</span>':c.bad?'<span class="ic x">✗</span>':'<span class="ic v">✓</span>';
-  return '<li><button data-t="'+c.t+'">'+ic+'<span>'+esc(c.name)+'<span class="tag">'+esc(c.src)+'</span></span><span class="tm">'+fmt(c.t)+'</span><span class="d">'+esc(c.disp)+(c.bad&&c.pen?' · <bdi dir="ltr">−'+Math.round(c.pen)+'</bdi>':'')+(q?' · בגבול שגיאת המדידה':'')+'</span></button></li>';
+  return '<li><button data-t="'+c.t+'" data-id="'+c.id+'"'+(c.bad?' data-bad="1"':'')+(selCrit===c.id?' style="border-color:#4fd18f;border-width:2px"':'')+'>'+ic+'<span>'+esc(c.name)+'<span class="tag">'+esc(c.src)+'</span></span><span class="tm">'+fmt(c.t)+'</span><span class="d">'+esc(c.disp)+(c.bad&&c.pen?' · <bdi dir="ltr">−'+Math.round(c.pen)+'</bdi>':'')+(q?' · בגבול שגיאת המדידה':'')+'</span></button></li>';
+}
+
+const WFC=['#ff7a1a','#ff9a4d','#e0601a','#ffb870','#c94f10'];
+function wf(r){
+  const P=r.crit.filter(x=>x.bad&&x.pen>0);if(!P.length)return '<p class="mut" style="margin:10px 0 0">לא ירדו נקודות בחזרה הזו.</p>';
+  const tot=r.score+P.reduce((s,x)=>s+x.pen,0);
+  return '<div style="margin-top:10px"><div class="mut" style="font-size:13px;margin-bottom:4px">מאיפה ירדו הנקודות (לחצו כדי לראות את הגרסה המתוקנת בירוק)</div><div class="wf" dir="rtl"><i style="width:'+(100*r.score/tot)+'%;background:var(--ok)"></i>'+
+    P.map((x,i)=>'<i data-t="'+x.t+'" data-id="'+x.id+'" data-bad="1" title="'+esc(x.name)+'" style="width:'+(100*x.pen/tot)+'%;background:'+WFC[i%5]+(selCrit===x.id?';outline:2px solid #4fd18f;outline-offset:-2px':'')+'"></i>').join('')+'</div>'+
+    '<div class="wfl">'+P.map((x,i)=>'<span data-t="'+x.t+'" data-id="'+x.id+'" data-bad="1"><b style="background:'+WFC[i%5]+'"></b>−'+Math.round(x.pen)+' '+esc(x.name)+'</span>').join('')+'</div></div>';
 }
 function panel(t,isLive){
   const c=C();if(!c)return;
@@ -373,12 +383,75 @@ function panel(t,isLive){
   const r=res.reps[k];
   $('prep').innerHTML='<div class="rh"><div><h3>'+unit()+' '+r.n+' · '+PA.VIEW[r.view]+(isLive?' (אחרונה)':'')+'</h3><span class="badge" style="color:'+lvColor(r.lvl)+'">ביטחון '+r.lvl+' · '+r.conf+'%</span></div><div class="big" style="color:'+scColor(r.score)+'">'+r.score+'<small> ±'+Math.max(1,Math.round(r.sd))+'</small></div></div>'+
     (r.why.length?'<ul class="why">'+r.why.map(w=>'<li>'+esc(w)+'</li>').join('')+'</ul>':'')+
-    '<ul class="nl" style="margin-top:10px">'+r.crit.map(x=>critRow(x)).join('')+'</ul>'+
+    wf(r)+'<ul class="nl" style="margin-top:10px">'+r.crit.map(x=>critRow(x)).join('')+'</ul>'+
     (r.skipped.length?'<p class="skip" style="margin-top:8px">לא נבדק בזווית הזו: '+r.skipped.map(s=>esc(s.name)+' (צריך צילום '+s.need+')').join(', ')+'</p>':'')+
     '<dl class="kv" style="margin-top:10px">'+r.kv.map(([a,b])=>'<dt>'+a+'</dt><dd>'+esc(b)+'</dd>').join('')+'</dl>';
-  $('prep').querySelectorAll('button[data-t]').forEach(b=>b.onclick=()=>{if(!live)goto(+b.dataset.t)});
+  $('prep').querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{if(live)return;const id=b.dataset.id;selCrit=b.dataset.bad&&selCrit!==id?id:null;curRep=-9;goto(+b.dataset.t)});
 }
 
+
+/* ---------- corrected "ghost": the athlete's own limbs, only the faulty joint moved to the threshold ---------- */
+let selCrit=null;
+const DG=Math.PI/180,P2=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const ang2=(a,b,c)=>{let d=Math.abs(Math.atan2(a.y-b.y,a.x-b.x)-Math.atan2(c.y-b.y,c.x-b.x))/DG;return d>180?360-d:d};
+const mv=(G,ids,d)=>ids.forEach(i=>{G[i].x+=d.dx;G[i].y+=d.dy});
+function setAngle(G,A,B,C,target){
+  const a=G[A],b=G[B],c=G[C],len=P2(a,b),bc=Math.atan2(c.y-b.y,c.x-b.x);
+  const s=((c.x-b.x)*(a.y-b.y)-(c.y-b.y)*(a.x-b.x))>=0?1:-1,an=bc+s*target*DG;
+  const d={dx:b.x+len*Math.cos(an)-a.x,dy:b.y+len*Math.sin(an)-a.y};a.x+=d.dx;a.y+=d.dy;return d;
+}
+const midX=(F,i,j)=>(F[i].x+F[j].x)/2;
+function ghost(c,r,id,L){
+  const ex=c.res.ex,o=r.o||0,dir=r.dir||1,side=r.view==='side',G=L.map(p=>({x:p.x,y:p.y}));
+  const SH=11+o,EL=13+o,WR=15+o,HP=23+o,KN=25+o,AN=27+o,HE=29+o,FT=31+o,arms=[SH,EL,WR],mf=midX(L,HE,FT);
+  const S1=[[HP,SH],[SH,EL],[EL,WR]],TOR=[[11,12],[11,23],[12,24],[23,24],[11,13],[13,15],[12,14],[14,16]];
+  const F0=t=>{const f=c.frames[nearest(t)];return f&&f.lm};
+  const trunkTo=lean=>{const len=P2(G[HP],G[SH]);mv(G,arms,{dx:G[HP].x+len*Math.sin(lean*DG)*dir-G[SH].x,dy:G[HP].y-len*Math.cos(lean*DG)-G[SH].y})};
+  const leanOf=F=>Math.atan2((F[SH].x-F[HP].x)*dir,F[HP].y-F[SH].y)/DG;
+  const knees=()=>{G[25].x=midX(L,29,31);G[26].x=midX(L,30,32);return [[23,25],[25,27],[24,26],[26,28]]};
+  const centre=x=>{mv(G,[11,12,13,14,15,16,23,24],{dx:x-midX(G,23,24),dy:0});return TOR.concat([[23,25],[24,26]])};
+  const K=ex+':'+id;
+  if(K==='squat:depth'){
+    if(side){const tl=P2(L[KN],L[HP]);mv(G,[HP,...arms],{dx:L[KN].x-dir*tl-L[HP].x,dy:L[KN].y-L[HP].y});return {G,segs:[[KN,HP],...S1]}}
+    mv(G,[11,12,13,14,15,16,23,24],{dx:0,dy:(L[25].y+L[26].y)/2-(L[23].y+L[24].y)/2});return {G,segs:TOR.concat([[23,25],[24,26]])};
+  }
+  if(K==='squat:trunk'&&side){trunkTo(Math.atan2((L[KN].x-L[AN].x)*dir,L[AN].y-L[KN].y)/DG);return {G,segs:S1}}
+  if(K==='squat:heel'&&side){const B=F0(r.ts);if(!B)return null;G[HE].y=L[FT].y-(B[FT].y-B[HE].y);return {G,segs:[[AN,HE],[HE,FT]]}}
+  if(K==='squat:bar'&&side){mv(G,arms,{dx:mf-L[SH].x,dy:0});return {G,segs:S1}}
+  if((K==='squat:kasr'||K==='dl:kasr'||K==='jump:mkIC'||K==='jump:mkMax')&&!side)return {G,segs:knees()};
+  if((K==='squat:hips'||K==='dl:shift')&&!side){const B=F0(r.ts);if(!B)return null;return {G,segs:centre(midX(L,27,28)+midX(B,23,24)-midX(B,27,28))}}
+  if(K==='jump:shift'&&!side){const B=F0(r.ts+.6);if(!B)return null;return {G,segs:centre(midX(B,23,24))}}
+  if(K==='ohp:lock'){if(side){setAngle(G,WR,EL,SH,180);return {G,segs:[[EL,WR]]}}setAngle(G,15,13,11,180);setAngle(G,16,14,12,180);return {G,segs:[[13,15],[14,16]]}}
+  if((K==='ohp:top'||K==='dl:bar')&&side){G[WR].x=mf;return {G,segs:[[EL,WR]]}}
+  if((K==='ohp:back'||K==='dl:hyper')&&side){trunkTo(0);return {G,segs:S1}}
+  if(K==='ohp:level'&&!side){const y=Math.min(L[15].y,L[16].y);G[15].y=G[16].y=y;return {G,segs:[[13,15],[14,16],[15,16]]}}
+  if((K==='ohp:lat'||K==='jump:latT')&&!side){mv(G,[11,12,13,14,15,16],{dx:midX(L,23,24)-midX(L,11,12),dy:0});return {G,segs:TOR}}
+  if(K==='dl:lock'&&side){mv(G,[EL,WR],setAngle(G,SH,HP,KN,180));return {G,segs:S1}}
+  if(K==='dl:hips'&&side){const B=F0(r.ts);if(!B)return null;trunkTo(leanOf(B));return {G,segs:S1}}
+  if((K==='jump:kIC'||K==='jump:kDisp')&&side){
+    let target=150;
+    if(K==='jump:kDisp'){const B=F0(r.tk);if(!B)return null;target=180-((180-ang2(B[HP],B[KN],B[AN]))+45)}
+    mv(G,arms,setAngle(G,HP,KN,AN,target));return {G,segs:[[KN,HP],...S1]};
+  }
+  if(K==='jump:tIC'&&side){trunkTo(5);return {G,segs:S1}}
+  if(K==='jump:tDisp'&&side){const B=F0(r.tk);if(!B)return null;trunkTo(leanOf(B)+5);return {G,segs:S1}}
+  return null;
+}
+function drawGhosts(g,c,r,L,t,fs,exp){
+  const near=exp||vid.paused?.15:.25;
+  const bad=r.crit.filter(x=>x.bad&&x.cert>=.5);
+  /* faulty segments on the real skeleton, for the whole rep */
+  bad.forEach(x=>{const q=ghost(c,r,x.id,L);if(!q)return;g.strokeStyle='#ff7a1a';g.lineWidth=5;q.segs.forEach(([a,b])=>{g.beginPath();g.moveTo(L[a].x,L[a].y);g.lineTo(L[b].x,L[b].y);g.stroke()})});
+  const show=r.crit.filter(x=>x.bad&&(selCrit===x.id||(selCrit==null&&Math.abs(x.t-t)<near)));
+  show.forEach(x=>{
+    const q=ghost(c,r,x.id,L);if(!q)return;const G=q.G;
+    g.setLineDash([7,5]);g.strokeStyle='#4fd18f';g.lineWidth=3;
+    q.segs.forEach(([a,b])=>{g.beginPath();g.moveTo(G[a].x,G[a].y);g.lineTo(G[b].x,G[b].y);g.stroke()});
+    g.setLineDash([]);g.lineWidth=1.5;let lab=null;
+    G.forEach((p,i)=>{if(P2(p,L[i])>3){g.beginPath();g.moveTo(L[i].x,L[i].y);g.lineTo(p.x,p.y);g.stroke();g.fillStyle='#4fd18f';g.beginPath();g.arc(p.x,p.y,4,0,7);g.fill();if(!lab||p.y<lab.y)lab=p}});
+    if(lab){const txt='−'+Math.round(x.pen)+' '+x.name;g.font='700 '+fs+'px Heebo,sans-serif';g.textAlign='left';const w=g.measureText(txt).width,X=Math.min(lab.x+10,g.canvas.width-w-12);g.fillStyle='rgba(11,23,38,.8)';g.fillRect(X-4,lab.y-fs-6,w+8,fs+8);g.fillStyle='#4fd18f';g.fillText(txt,X,lab.y-4)}
+  });
+}
 /* ---------- overlay ---------- */
 const vc=v=>v>.8?'#4fb3e8':v>.5?'#ffd24d':'#ff4d4d';
 function drawFrame(f,c,tt,g,exp){
@@ -399,6 +472,7 @@ function drawFrame(f,c,tt,g,exp){
   g.font='700 '+fs+'px Heebo,sans-serif';g.textAlign='left';
   const label=(txt,p)=>{const w=g.measureText(txt).width;g.fillStyle='rgba(11,23,38,.75)';g.fillRect(p.x+8,p.y-fs-4,w+8,fs+6);g.fillStyle='#fff';g.fillText(txt,p.x+12,p.y-4)};
   const d=res.D.reduce((b,x)=>Math.abs(x.t-t)<Math.abs(b.t-t)?x:b,res.D[0]);
+  {const k1=repAt(res,t);if(k1>=0)drawGhosts(g,c,res.reps[k1],L,t,fs,exp)}
   if(res.ex==='jump'){g.setLineDash([8,6]);g.strokeStyle='rgba(255,255,255,.7)';g.lineWidth=2;g.beginPath();g.moveTo(0,res.ground);g.lineTo(CW,res.ground);g.stroke();g.setLineDash([])}
   const ro=PA.readout(res,d),o=d.visL>=d.visR?0:1;
   if(d.view==='side')label(ro[0][1],L[(res.ex==='ohp'?13:res.ex==='dl'?23:25)+o]);
